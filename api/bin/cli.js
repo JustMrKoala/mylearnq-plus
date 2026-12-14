@@ -13,6 +13,9 @@ Commando's:
   growth       Kernwaarden en werelden
   notes        Je ideeën
   sessions     Inspiratiesessies
+  rubrics      Je rubricniveaus per challenge
+  skills       Je skills, van meeste naar minste werk
+  reflections  Je reflecties
 
 Zet je sessiecookie in de omgevingsvariabele MYLEARNQ_COOKIE.
 Zie de README voor hoe je die vindt. Behandel hem als een wachtwoord.`;
@@ -64,6 +67,33 @@ try {
       const { sessions } = await client.sessions();
       if (asJson) out(sessions);
       else for (const s of sessions) console.log(`${s.sessionDate}  ${s.isRegistered ? "ingeschreven" : "            "}  ${s.title}`);
+      break;
+    }
+    case "rubrics": {
+      const { challenges } = await client.rubrics();
+      const all = [];
+      for (const c of challenges) all.push({ ...c, phases: await client.rubricScores(c.challengeId) });
+      if (asJson) { out(all); break; }
+      for (const c of all) {
+        const rows = c.phases.flatMap(p => p.rubrics.flatMap(r => r.rows));
+        const done = rows.filter(r => r.studentScore !== null);
+        const avg = done.length ? (done.reduce((a, r) => a + r.studentLevel, 0) / done.length).toFixed(1) : "-";
+        console.log(`${String(done.length).padStart(2)}/${String(rows.length).padEnd(3)} ingevuld, gem. niveau ${avg.padEnd(4)} ${c.title}`);
+      }
+      break;
+    }
+    case "skills": {
+      const s = await client.skills();
+      if (asJson) { out(s); break; }
+      for (const r of s.ranking) console.log(`${String(r.rank).padStart(2)}. ${r.skill.label.padEnd(36)} ${r.visibility.toFixed(1)}/5`);
+      for (const x of s.open) console.log(`\nBezig: ${x.label || x.skillKey} (${x.status})`);
+      break;
+    }
+    case "reflections": {
+      const r = await client.reflections();
+      if (asJson) { out(r.entries); break; }
+      if (!r.visible) console.log("Reflectie staat uit voor jouw school.");
+      for (const e of r.entries) console.log(`${e.createdAt.slice(0, 10)}  ${e.answerCount} antwoorden`);
       break;
     }
     default:

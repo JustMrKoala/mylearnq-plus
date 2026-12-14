@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MyLearnQ, MyLearnQAuthError, decodeDevalue, challengePhase } from "../src/index.js";
+import { MyLearnQ, MyLearnQAuthError, decodeDevalue, challengePhase, rubricLevel, SKILLS } from "../src/index.js";
 
 test("decodeDevalue: objecten, arrays en verwijzingen", () => {
   // { a: 1, list: [ "x", { b: true } ], same: <zelfde object als list[1]> }
@@ -35,7 +35,8 @@ function fakeFetch(routes) {
   const calls = [];
   const fn = async (url, init) => {
     calls.push({ url, init });
-    const body = routes[new URL(url).pathname];
+    const u = new URL(url);
+    const body = routes[u.pathname + u.search] ?? routes[u.pathname];
     if (!body) return new Response("nope", { status: 404 });
     return new Response(typeof body === "string" ? body : JSON.stringify(body), { status: 200 });
   };
@@ -75,4 +76,78 @@ test("redirect naar inloggen geeft MyLearnQAuthError", async () => {
   const fetch = fakeFetch({ "/student/__data.json": { type: "redirect", location: "/login" } });
   const c = new MyLearnQ({ fetch });
   await assert.rejects(() => c.me(), MyLearnQAuthError);
+});
+
+// devalue van een gewoon object, zodat de tests leesbaar blijven
+function enc(value) {
+  const arr = [];
+  const put = v => {
+    if (v === undefined) return -1;
+    const i = arr.length;
+    arr.push(null);
+    if (v === null || typeof v !== "object") { arr[i] = v; return i; }
+    if (Array.isArray(v)) { arr[i] = v.map(put); return i; }
+    const o = {};
+    for (const k in v) o[k] = put(v[k]);
+    arr[i] = o;
+    return i;
+  };
+  put(value);
+  return arr;
+}
+const page = data => ({ type: "data", nodes: [rootNode, { type: "data", data: enc(data) }] });
+
+test("rubricLevel", () => {
+  assert.equal(rubricLevel(null), null);
+  assert.equal(rubricLevel(0), 1);
+  assert.equal(rubricLevel(25), 1);
+  assert.equal(rubricLevel(26), 2);
+  assert.equal(rubricLevel(63), 3);
+  assert.equal(rubricLevel(100), 4);
+});
+
+test("rubricScores leest drie fases en zet de velden om", async () => {
+  const row = { row_id: 52, title: "Motivatie", subtitle: "", score_4: "a", score_3: "b", score_2: "c", score_1: "d", student_score: 70, coach_score: null };
+  const fetch = fakeFetch({
+    "/student/__data.json": page({ dbUser: { userId: 7 } }),
+    "/api/rubrics?phase=1&challengeId=5&userId=7": [{ id: 1, title: "Onderwerp", fieldKey: "subject", rows: [row] }],
+    "/api/rubrics?phase=2&challengeId=5&userId=7": [],
+    "/api/rubrics?phase=3&challengeId=5&userId=7": []
+  });
+  const phases = await new MyLearnQ({ fetch }).rubricScores(5);
+  assert.equal(phases.length, 1);
+  const r = phases[0].rubrics[0].rows[0];
+  assert.equal(r.rowId, 52);
+  assert.equal(r.levels[4], "a");
+  assert.equal(r.studentLevel, 3);
+  assert.equal(r.coachLevel, null);
+});
+
+test("skills koppelt namen, kleuren en aanpakken", async () => {
+  const fetch = fakeFetch({
+    "/student/__data.json": page({ dbUser: { userId: 7 } }),
+    "/skill/7/__data.json": page({
+      assessmentRanking: [{ skillKey: "Timemanagement", rank: 1, visibility: 2 }],
+      availableInterventions: [{ id: 3, skillKey: "Timemanagement", label: "Timer gebruiken" }],
+      studentInterventions: [{ id: 9, skillKey: "Timemanagement", interventionId: 3, customLabel: null, status: "active" }, { id: 10, skillKey: "Organisatie", interventionId: null, customLabel: "Eigen", status: "approved" }],
+      assessmentRoundCount: 2
+    })
+  });
+  const s = await new MyLearnQ({ fetch }).skills();
+  assert.equal(s.ranking[0].skill.label, "Tijd goed besteden");
+  assert.equal(s.open[0].label, "Timer gebruiken");
+  assert.equal(s.finished[0].label, "Eigen");
+  assert.equal(s.roundCount.total, 2);
+  assert.equal(SKILLS.length, 11);
+});
+
+test("reflections stuurt het entry id als zoekparameter mee", async () => {
+  const fetch = fakeFetch({
+    "/student/__data.json": page({ dbUser: { userId: 7 } }),
+    "/reflection/7/__data.json?entry=4": page({ reflectionVisible: true, entries: [{ entryId: 4 }], selectedEntry: { entryId: 4, answers: [{ questionId: 1, answerText: "Ja" }] }, phases: [] })
+  });
+  const r = await new MyLearnQ({ fetch }).reflections(undefined, 4);
+  assert.equal(r.visible, true);
+  assert.equal(r.selectedEntry.answers[0].answerText, "Ja");
+  assert.ok(fetch.calls.at(-1).url.endsWith("/reflection/7/__data.json?entry=4"));
 });

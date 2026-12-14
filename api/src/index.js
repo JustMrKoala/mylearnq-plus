@@ -88,6 +88,32 @@ export function challengePhase(c) {
   return { key: "preparation", label: "Voorbereiding", startedOn: c.startPreparationDate || null, progress: c.preparationProgress || 0 };
 }
 
+/** De elf skills (executieve functies) zoals de site ze toont, met kleur en eenvoudige naam. */
+export const SKILLS = [
+  ["Planning/Prioritering", "#4E3B8E", "Plannen", "Heb ik overzicht en kan ik prioriteren?"],
+  ["Organisatie", "#6F57AB", "Organiseren", "Organiseer ik mijn (school)werk goed?"],
+  ["Timemanagement", "#3C84C5", "Tijd goed besteden", "Besteed ik mijn tijd goed?"],
+  ["(Werk)geheugen", "#5AAFD7", "Iets onthouden en terugvinden", "Kan ik relevante informatie onthouden en terugvinden?"],
+  ["Metacognitie", "#57BD4C", "Nadenken over hoe je leert en werkt", "Denk ik na over hoe ik iets leer of maak?"],
+  ["Reactie-inhibitie", "#F4CF2B", "Even wachten met reageren", "Kan ik de behoefte om te reageren uitstellen?"],
+  ["Emotieregulatie", "#F4A124", "Omgaan met emoties", "Zet ik mijn emoties constructief in?"],
+  ["Volgehouden aandacht", "#F48320", "Aandacht erbij houden", "Kan ik mijn aandacht er goed bijhouden?"],
+  ["Doelgericht gedrag", "#ED2839", "Werken met een doel", "Ga ik door tot ik mijn doel bereikt heb?"],
+  ["Taakinitiatie", "#D7115C", "Jezelf in beweging brengen", "Begin ik zodra het kan en past aan mijn werk?"],
+  ["Flexibiliteit", "#7C0030", "Aanpassen aan veranderingen", "Ga ik goed om met veranderende omstandigheden?"]
+].map(([key, color, label, question]) => ({ key, color, label, question }));
+
+const OPEN_STATUSES = ["pending_coach", "active", "completing"];
+
+/**
+ * Zet een rubricscore (0 tot 100, hoger is beter) om naar een niveau van 1 tot 4,
+ * zoals de vier kolommen op de site. Geeft null als er nog geen score is.
+ */
+export function rubricLevel(score) {
+  if (score === null || score === undefined) return null;
+  return Math.min(4, Math.max(1, Math.ceil((Number(score) || 1) / 25)));
+}
+
 export class MyLearnQ {
   /**
    * @param {object} [options]
@@ -109,7 +135,8 @@ export class MyLearnQ {
    * Alle datanodes van de pagina worden samengevoegd; geheimen worden verwijderd.
    */
   async route(path) {
-    const url = this.baseUrl + "/" + String(path).replace(/^\/+|\/+$/g, "") + "/__data.json";
+    const [p, query] = String(path).split("?");
+    const url = this.baseUrl + "/" + p.replace(/^\/+|\/+$/g, "") + "/__data.json" + (query ? "?" + query : "");
     const headers = { accept: "application/json", ...this.headers };
     if (this.cookie) headers.cookie = this.cookie;
     const res = await this._fetch(url, { headers, credentials: "include", redirect: "manual" });
@@ -129,6 +156,16 @@ export class MyLearnQ {
     }
     for (const k of STRIPPED) delete out[k];
     return out;
+  }
+
+  /** Haalt JSON op van de eigen API van de site, bijvoorbeeld "/api/rubrics?phase=1". */
+  async json(path) {
+    const headers = { accept: "application/json", ...this.headers };
+    if (this.cookie) headers.cookie = this.cookie;
+    const res = await this._fetch(this.baseUrl + "/" + String(path).replace(/^\/+/, ""), { headers, credentials: "include", redirect: "manual" });
+    if (res.type === "opaqueredirect" || [301, 302, 303, 307, 401, 403].includes(res.status)) throw new MyLearnQAuthError(res.headers?.get?.("location"));
+    if (!res.ok) throw new MyLearnQError(`HTTP ${res.status} voor ${path}`, res.status);
+    return res.json();
   }
 
   /** Het ingelogde account. */
@@ -190,10 +227,74 @@ export class MyLearnQ {
     };
   }
 
-  /** Ideeën (notities). */
+  /** Ideeën: plakbriefjes met tekst, kleur en plek op het bord. */
   async notes(userId) {
     const d = await this.route(`/notion/${await this._uid(userId)}`);
     return { notes: d.notes || [], raw: d };
+  }
+
+  /**
+   * Rubrics: de challenges waarvoor je een rubric kunt invullen en de rubrics per fase.
+   * De scores per challenge haal je op met rubricScores().
+   */
+  async rubrics(userId) {
+    const d = await this.route(`/rubric-progress/${await this._uid(userId)}`);
+    return {
+      challenges: (d.challenges || []).map(c => ({ challengeId: c.challengeId, title: c.title })),
+      phases: (d.phases || []).map(p => ({ phaseId: p.phaseId, phaseName: p.phaseName, rubrics: (p.rubrics || []).map(r => ({ ...r, rows: (r.rows || []).map(normalRow) })) })),
+      initialChallengeId: d.initialChallengeId ?? null,
+      raw: d
+    };
+  }
+
+  /** De rubricscores van één challenge, per fase. Scores lopen van 0 tot 100. */
+  async rubricScores(challengeId, userId) {
+    const uid = await this._uid(userId);
+    const names = { 1: "Voorbereiding", 2: "Uitvoering", 3: "Evaluatie" };
+    const lists = await Promise.all([1, 2, 3].map(n => this.json(`/api/rubrics?phase=${n}&challengeId=${challengeId}&userId=${uid}`)));
+    return lists
+      .map((rubrics, i) => ({ phaseId: i + 1, phaseName: names[i + 1], rubrics: (rubrics || []).map(r => ({ id: r.id, title: r.title, fieldKey: r.fieldKey ?? null, rows: (r.rows || []).map(normalRow) })) }))
+      .filter(p => p.rubrics.length);
+  }
+
+  /** Skills: metingen, trend, je gekozen skills en de stellingen van de volgende meting. */
+  async skills(userId) {
+    const d = await this.route(`/skill/${await this._uid(userId)}`);
+    const meta = key => SKILLS.find(s => s.key === key) || { key, color: null, label: key, question: null };
+    const available = d.availableInterventions || [];
+    const interventions = (d.studentInterventions || []).map(x => ({
+      ...x,
+      skill: meta(x.skillKey),
+      label: x.customLabel || available.find(a => a.id === x.interventionId)?.label || null
+    }));
+    return {
+      ranking: (d.assessmentRanking || []).map(r => ({ ...r, skill: meta(r.skillKey) })),
+      trend: d.assessmentTrend || {},
+      nextRound: d.assessmentRound || [],
+      roundCount: { total: d.assessmentRoundCount ?? 0, student: d.assessmentStudentRoundCount ?? 0, coach: d.assessmentCoachRoundCount ?? 0 },
+      interventions,
+      open: interventions.filter(x => OPEN_STATUSES.includes(x.status)),
+      finished: interventions.filter(x => !OPEN_STATUSES.includes(x.status)),
+      availableInterventions: available,
+      raw: d
+    };
+  }
+
+  /**
+   * Reflecties ("Mijn jaar in beeld"): de vragen per fase en je eerdere reflecties.
+   * Met entryId krijg je ook de antwoorden van die reflectie in selectedEntry.
+   */
+  async reflections(userId, entryId) {
+    const uid = await this._uid(userId);
+    const d = await this.route(`/reflection/${uid}${entryId ? "?entry=" + entryId : ""}`);
+    return {
+      visible: d.reflectionVisible !== false,
+      intro: d.intro || null,
+      phases: d.phases || [],
+      entries: d.entries || [],
+      selectedEntry: d.selectedEntry || null,
+      raw: d
+    };
   }
 
   /** Inspiratiesessies en of je ingeschreven bent. */
@@ -201,6 +302,26 @@ export class MyLearnQ {
     const d = await this.route(`/sessions/${await this._uid(userId)}`);
     return { sessions: d.sessions || [], reflectionQuestions: d.reflectionQuestions || [], raw: d };
   }
+}
+
+// De pagina en de API gebruiken andere veldnamen voor dezelfde rij
+function normalRow(r) {
+  // Alleen de API per challenge geeft scores; de overzichtspagina geeft latest en het hoogste resultaat
+  const studentScore = r.student_score ?? null;
+  const coachScore = r.coach_score ?? null;
+  return {
+    rowId: r.row_id ?? r.rowId,
+    title: r.title,
+    subtitle: r.subtitle || "",
+    levels: { 4: r.score_4 ?? r.score4, 3: r.score_3 ?? r.score3, 2: r.score_2 ?? r.score2, 1: r.score_1 ?? r.score1 },
+    studentScore,
+    coachScore,
+    studentLevel: rubricLevel(studentScore),
+    coachLevel: rubricLevel(coachScore),
+    latest: r.latest ?? null,
+    highestStudent: r.highestStudent ?? null,
+    highestCoach: r.highestCoach ?? null
+  };
 }
 
 function dedupeSettings(list) {

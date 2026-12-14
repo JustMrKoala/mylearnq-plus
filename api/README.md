@@ -1,6 +1,6 @@
 # mylearnq-api
 
-Een kleine, onofficiële JavaScript client om je eigen gegevens uit [MyLearnQ](https://app.mylearnq.com) op te halen: check-ins, challenges, groei, ideeën en inspiratiesessies. Geen afhankelijkheden, werkt in de browser en in Node.js 18 of nieuwer.
+Een kleine, onofficiële JavaScript client om je eigen gegevens uit [MyLearnQ](https://app.mylearnq.com) op te halen: check-ins, challenges, groei, ideeën, inspiratiesessies, rubrics, skills en reflecties. Geen afhankelijkheden, werkt in de browser en in Node.js 18 of nieuwer.
 
 > Niet gemaakt of gesteund door MyLearnQ. De client is **alleen lezend** en gebruikt dezelfde gegevens die de website zelf laadt. Gebruik hem alleen voor je eigen account.
 
@@ -66,7 +66,7 @@ node bin/cli.js challenges
 node bin/cli.js checkins --json
 ```
 
-Commando's: `me`, `challenges`, `checkins`, `growth`, `notes`, `sessions`. Voeg `--json` toe voor ruwe JSON.
+Commando's: `me`, `challenges`, `checkins`, `growth`, `notes`, `sessions`, `rubrics`, `skills`, `reflections`. Voeg `--json` toe voor ruwe JSON.
 
 ## API
 
@@ -89,9 +89,14 @@ Alle methodes zijn `async`. Laat je `userId` weg, dan wordt je eigen account geb
 | `checkIns(userId?)` | `checkIns`, `questions` (de vragen van je school), `plannedMinutesByChallenge`, `challenges`, `worlds` |
 | `challenges(userId?)` | `challenges` (met `phase`), `active`, `completed`, `openCount`, `maxOpen`, `collaborators`, `worlds` |
 | `growth(userId?)` | `coreValues`, `worldDistribution`, `challengeCount`, `sessionAttendance`, `coachNotes` |
-| `notes(userId?)` | `notes` |
+| `notes(userId?)` | `notes`: plakbriefjes met `content`, `color`, `posX` en `posY` |
 | `sessions(userId?)` | `sessions`, `reflectionQuestions` |
-| `route(path)` | Ruwe, gedecodeerde gegevens van elke pagina, bijvoorbeeld `route("/challenges/123")` |
+| `rubrics(userId?)` | `challenges` waarvoor je een rubric kunt invullen, `phases` met de rubrics, `initialChallengeId` |
+| `rubricScores(challengeId, userId?)` | Per fase de rubrics met per rij de `levels` (1 tot 4), `studentScore` en `coachScore` (0 tot 100) en het niveau daarvan |
+| `skills(userId?)` | `ranking` (van meeste naar minste werk), `trend`, `nextRound` (de stellingen van een nieuwe meting), `open` en `finished` skills, `availableInterventions` |
+| `reflections(userId?, entryId?)` | `intro`, `phases` met de vragen, `entries`, en met `entryId` ook `selectedEntry` met de antwoorden. `visible` is false als je school reflectie uitzet |
+| `route(path)` | Ruwe, gedecodeerde gegevens van elke pagina, bijvoorbeeld `route("/challenges/123")` of `route("/reflection/123?entry=4")` |
+| `json(path)` | JSON van de eigen API van de site, bijvoorbeeld `json("/api/rubrics?phase=1&challengeId=5&userId=123")` |
 
 Elk resultaat heeft ook `raw` met alle gegevens van de pagina, voor velden die hier nog niet netjes zijn uitgewerkt.
 
@@ -99,6 +104,10 @@ Elk resultaat heeft ook `raw` met alle gegevens van de pagina, voor velden die h
 
 - `decodeDevalue(array)`: decodeert het devalue formaat.
 - `challengePhase(challenge)`: geeft `{ key, label, startedOn, progress }`.
+- `rubricLevel(score)`: zet een rubricscore van 0 tot 100 om naar niveau 1 tot 4, zoals de kolommen op de site.
+- `SKILLS`: de elf skills met `key`, `color`, eenvoudige `label` en `question`.
+
+De kerndoelen zitten er niet in. Dat is vaste lesstof die de site als gewone pagina's toont, zonder `__data.json`.
 
 ### Fouten
 
