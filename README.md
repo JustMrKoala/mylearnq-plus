@@ -17,11 +17,11 @@ Een onofficiële browserextensie die [MyLearnQ](https://app.mylearnq.com) een ni
 
 ## Functies van de extensie
 
-- **Nieuwe interface** voor Overzicht, Check-in, Challenges, Ideeën en Groei in beeld, gebouwd op de gegevens die de site zelf ook laadt.
-- **Check-in en check-out direct invullen:** taken plannen, je check-in invullen en in een eigen tabblad een check-out doen kan helemaal in de nieuwe interface. Heeft je school maar drie werkblokken, zet dan het 4e blok uit onder Instellingen. De extensie gebruikt daarvoor dezelfde opslagacties als het formulier van MyLearnQ zelf. Challenges bewerk en maak je ook direct in de nieuwe interface. Ideeën en de groeireflectie open je nog in het originele formulier, in een zijpaneel.
+- **Nieuwe interface** voor Overzicht, Check-in, Challenges, Ideeën, Groei in beeld, Kerndoelen, Rubrics, Skills en Reflectie, gebouwd op de gegevens die de site zelf ook laadt.
+- **Check-in en check-out direct invullen:** taken plannen, je check-in invullen en in een eigen tabblad een check-out doen kan helemaal in de nieuwe interface. Heeft je school maar drie werkblokken, zet dan het 4e blok uit onder Instellingen. De extensie gebruikt daarvoor dezelfde opslagacties als het formulier van MyLearnQ zelf. Challenges, ideeën, rubrics, skills en reflecties bewerk je ook direct in de nieuwe interface. Alleen de kaarten van de kerndoelen openen nog in een zijpaneel met de originele pagina.
 - **Helemaal aanpasbaar:** kies een van de kant-en-klare looks of stel alles zelf in onder Instellingen: kleuren en verlopen, achtergronden (ook je eigen foto), kaartstijl, lettertype, iconen, zijbalk links of rechts, breedte en dashboardblokken. Je look kun je delen met een code, en wie verder wil kan eigen CSS schrijven.
 - **Inspiratiesessies** op een eigen pagina, op het overzicht en in je check-inweek. Aanmelden, afmelden en je reflectie invullen doe je met knoppen op de sessiekaart. Gebruikt je school ze niet, dan verberg je ze met één schakelaar.
-- **Klassieke weergave:** liever de originele site? Die krijg je met een tandwiel en een chatknop rechtsboven in de kop, en bijna dezelfde opties: looks, verlopen, achtergronden, kaartstijlen, breedte en eigen CSS.
+- **Klassieke weergave:** liever de originele site? Die krijg je met een tandwiel en een chatknop rechtsboven in de kop, en bijna dezelfde opties: looks, verlopen, achtergronden, kaartstijlen, breedte en eigen CSS. De gegenereerde plaatjes van de site worden daar vervangen door rustige svg iconen.
 - **Versleutelde chat** in groepen: maak een groep en geef de code van 6 letters aan je klasgenoten. Dat kan ook gewoon hardop (zie hieronder).
 
 ## Installeren

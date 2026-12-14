@@ -3,7 +3,7 @@
   "default_locale": "nl",
   "name": "__MSG_extName__",
   "short_name": "MyLearnQ+",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "__MSG_extDesc__",
   "homepage_url": "https://github.com/JustMrKoala/mylearnq-plus",
   "permissions": [
@@ -34,6 +34,7 @@
       ],
       "js": [
         "defaults.js",
+        "pictos.js",
         "classic.js",
         "chat.js",
         "app.js"

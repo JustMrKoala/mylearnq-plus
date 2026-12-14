@@ -32,6 +32,7 @@
       ATTRS.forEach(k => delete root.dataset[k]);
       VARS.forEach(k => root.style.removeProperty("--lq-" + k));
       setCustomCss("");
+      swapPictos();
       return;
     }
 
@@ -63,7 +64,39 @@
     setCustomCss(classic ? local.classicCss : "");
 
     enforceTheme();
+    swapPictos();
   }
+
+  // De gegenereerde plaatjes van MyLearnQ (tegels, leergebieden) vervangen door
+  // rustige svg iconen. Het origineel bewaren we, zodat we het kunnen terugzetten.
+  const PIC_SEL = 'img[src*="/student/"], img[src*="/leergebied/"], img[data-lq-src]';
+  const picsOn = () => restyleActive() && settings.cleanIcons !== false;
+  function swapPictos() {
+    const on = picsOn();
+    document.querySelectorAll(PIC_SEL).forEach(img => {
+      const src = img.getAttribute("src") || "";
+      // Svelte kan een bestaand plaatje een nieuwe bron geven, dan geldt die als origineel
+      const orig = src.startsWith("data:") ? img.dataset.lqSrc : src;
+      const key = LQ_PICTOS.keyFor(orig);
+      if (on && key) {
+        if (img.dataset.lqSrc !== orig) { img.dataset.lqSrc = orig; img.dataset.lqRot = img.style.transform || ""; }
+        const u = LQ_PICTOS.uri(key);
+        if (src !== u) img.setAttribute("src", u);
+        if (img.style.transform !== "none") img.style.transform = "none";
+      } else if (img.dataset.lqSrc) {
+        if (src.startsWith("data:")) img.setAttribute("src", img.dataset.lqSrc);
+        img.style.transform = img.dataset.lqRot || "";
+        delete img.dataset.lqSrc;
+        delete img.dataset.lqRot;
+      }
+    });
+  }
+  let picQueued = false;
+  new MutationObserver(() => {
+    if (picQueued || !picsOn()) return;
+    picQueued = true;
+    requestAnimationFrame(() => { picQueued = false; swapPictos(); });
+  }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
 
   function setCustomCss(css) {
     if (!css && !customEl) return;

@@ -994,3 +994,91 @@ label.btn { cursor: pointer; }
 .subq-row input { flex: 1; min-width: 0; }
 .field.bad textarea, .field.bad input { border-color: var(--bad, #e5484d); }
 .sess-acts { margin-top: auto; padding-top: 4px; justify-content: flex-start; }
+
+/* Tegels met een icoon (kerndoelen) */
+.kd-tile { display: flex; flex-direction: row; gap: 14px; align-items: center; }
+.kd-tile h3 { margin: 2px 0 3px; font-size: 15px; font-weight: 650; line-height: 1.3; }
+.kd-tile p { margin: 0; font-size: 12.5px; }
+.kd-tile .eyebrow, .sk-iv .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); }
+.picto { flex: none; display: grid; }
+.picto svg { display: block; }
+.hero .picto { margin-right: 4px; }
+.item svg { flex: none; color: var(--faint); align-self: center; }
+
+/* Rubrics */
+.input select { border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; max-width: 320px; }
+.input select option { background: var(--panel); color: var(--text); }
+.rb-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.rb-legend i { width: 10px; height: 10px; border-radius: 3px; margin-left: 6px; }
+.rb-legend i.me, .rb-lv .tags i.me { background: var(--accent); }
+.rb-legend i.coach, .rb-lv .tags i.coach { background: #3b82f6; }
+button.rb-ph { width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+button.rb-ph h2 { flex: 1; font-size: 15px; }
+button.rb-ph svg { color: var(--faint); }
+.rb { padding-top: 14px; margin-top: 4px; border-top: 1px solid var(--line); }
+.rb h3 { margin: 0 0 10px; font-size: 14px; font-weight: 650; }
+.rb-row { margin-bottom: 16px; }
+.rb-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; flex-wrap: wrap; }
+.rb-h .grow { flex: 1; }
+.rb-lv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.rb-lv button {
+  position: relative; text-align: left; font: inherit; font-size: 12.5px; line-height: 1.4; color: var(--muted);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 9px 10px 22px; cursor: pointer;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.rb-lv button:hover { color: var(--text); border-color: color-mix(in oklab, var(--text) 22%, var(--line)); }
+.rb-lv button.me { color: var(--text); border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, var(--panel)); }
+.rb-lv button.coach:not(.me) { border-color: #3b82f6; }
+.rb-lv .tags { position: absolute; left: 10px; bottom: 6px; display: flex; gap: 4px; }
+.rb-lv .tags i { font-style: normal; font-size: 10.5px; font-weight: 650; color: #fff; padding: 0 6px; border-radius: 999px; line-height: 16px; }
+.rb-range { width: 100%; margin: 8px 0 0; direction: rtl; accent-color: var(--accent); }
+.rb-range.empty { opacity: .45; }
+@media (max-width: 720px) { .rb-lv { grid-template-columns: 1fr 1fr; } }
+
+/* Skills */
+.sk-iv { border-top: 3px solid var(--c); display: flex; flex-direction: column; gap: 8px; }
+.sk-iv h3 { margin: 2px 0 0; font-size: 14.5px; font-weight: 650; line-height: 1.35; }
+.sk-iv .meta { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+.sk-iv .meta svg { vertical-align: -2px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+.sk-row { align-items: center; }
+.sk-row .dot { align-self: center; }
+.sk-v { width: 28px; text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.spark { flex: none; }
+button.item { width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: var(--r-sm); padding: 10px; cursor: pointer; }
+button.item:disabled { opacity: .5; cursor: default; }
+.sk-head { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: var(--r-sm); background: color-mix(in oklab, var(--c) 12%, var(--panel)); margin-bottom: 16px; }
+.sk-head .dot { margin-top: 5px; }
+.sk-head .muted { font-size: 12.5px; }
+.sk-ivs { gap: 4px; display: flex; flex-direction: column; }
+.sk-ivs .item { border-color: var(--line); align-items: flex-start; }
+.sk-ivs .item.on { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, var(--panel)); }
+.radio { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--faint); flex: none; margin-top: 1px; }
+.on > .radio { border: 5px solid var(--accent); }
+.weeks { display: flex; flex-wrap: wrap; gap: 6px; }
+.weeks button, .scale button {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: var(--r-sm); cursor: pointer; transition: background .15s, border-color .15s;
+}
+.weeks button { width: 36px; height: 36px; }
+.weeks button.on, .scale button.on { background: var(--c, var(--accent)); border-color: var(--c, var(--accent)); color: #fff; }
+.sk-q { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.sk-q p { margin: 0 0 8px; display: flex; gap: 8px; font-size: 13.5px; }
+.sk-q .blk, .rf-steps .blk, .rf-ph .blk { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 6px; background: var(--panel-2); color: var(--muted); font-size: 11.5px; font-weight: 650; }
+.sk-q.bad p { color: var(--bad, #e5484d); }
+.scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.scale button { padding: 7px 4px; }
+
+/* Reflectie */
+.rf-steps { display: flex; flex-direction: column; gap: 12px; }
+.rf-steps > div { display: grid; grid-template-columns: 22px 1fr; column-gap: 10px; font-size: 13px; }
+.rf-steps small, .rf-ph small { grid-column: 2; display: block; font-size: 12px; }
+.rf-phase { margin-bottom: 8px; }
+.rf-ph { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+
+/* Ideeën als plakbriefjes */
+.card.note { border-top: 3px solid var(--c); background: color-mix(in oklab, var(--c) 7%, var(--panel)); }
+.card.note .lq { white-space: pre-line; }
+.note-colors { display: flex; gap: 8px; }
+.note-colors button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; background: var(--c); cursor: pointer; box-shadow: inset 0 0 0 2px var(--panel); }
+.note-colors button.on { border-color: var(--c); }

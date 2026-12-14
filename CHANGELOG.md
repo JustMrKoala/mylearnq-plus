@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.0 (14 december 2026)
+
+- Nieuw in de nieuwe UI, net als op de vernieuwde site: Kerndoelen, Rubrics, Skills en Reflectie, onder het kopje Leren in de zijbalk.
+- Rubrics: kies een challenge en geef per onderdeel aan op welk niveau je zit. De score van je coach staat erbij.
+- Skills: je metingen met een trend per skill, een nieuwe skill-meting invullen, een skill kiezen met een aanpak en de afronding aanvragen.
+- Reflectie: een nieuwe reflectie invullen en eerdere reflecties bekijken, aanpassen of verwijderen.
+- Kerndoelen: de leergebieden met hun onderdelen en kaarten. Een kaart opent in een zijpaneel.
+- Ideeën maak, bewerk en verwijder je nu direct, als gekleurde plakbriefjes.
+- Bij een challenge: afronden aanvragen, presentatie aanvragen en verwijderen.
+- Klassieke weergave: de nieuwe plaatjes op de startpagina en bij de kerndoelen zijn vervangen door rustige svg iconen. Dat zet je uit onder Instellingen, Pagina.
+
 ## 1.7.0 (12 november 2026)
 
 - Challenges bewerk je nu direct in de nieuwe UI: titel, leervraag, pitch, deelvragen, werelden en vensters. Bronnen, voorkennis, voetafdruk en eindproduct blijven ongewijzigd.

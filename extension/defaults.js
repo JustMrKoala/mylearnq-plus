@@ -22,6 +22,7 @@ const LQ_DEFAULTS = {
   glass: false,
   motion: true,
   hideSessions: false,
+  cleanIcons: true,     // eigen svg iconen in plaats van de plaatjes van MyLearnQ
   block4: true,         // 4e werkblok tonen bij het plannen van taken
   layout: "sidebar",    // sidebar | topbar
   sidebarCompact: false,

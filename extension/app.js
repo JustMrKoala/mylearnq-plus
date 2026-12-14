@@ -65,7 +65,12 @@
     send: '<path d="M4 12 20 4l-4 16-4-7z"/><path d="m12 13 8-9"/>',
     leave: '<path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M10 16l-4-4 4-4M6 12h10"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-    join: '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M14 16l4-4-4-4M18 12H8"/>'
+    join: '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M14 16l4-4-4-4M18 12H8"/>',
+    cap: '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c0 1.3 2.5 2.8 5.5 2.8s5.5-1.5 5.5-2.8v-4.2M21.5 9.5v5"/>',
+    grid: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M9.5 9.5v10M15 9.5v10"/>',
+    gauge: '<path d="M4 16.5a8 8 0 1 1 16 0"/><path d="M12 16.5l3.5-4.5"/>',
+    talk: '<path d="M4 5h16v11H9.5L5 19.5V16H4z"/><path d="M8 9.5h8M8 12.5h5"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
   const icon = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ""}</svg>`;
 
@@ -120,7 +125,8 @@
   class AuthError extends Error {}
 
   async function fetchRoute(path) {
-    const r = await fetch(path + "/__data.json", { credentials: "same-origin" });
+    const [p, q] = path.split("?");
+    const r = await fetch(p + "/__data.json" + (q ? "?" + q : ""), { credentials: "same-origin" });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
     if (j.type === "redirect") throw new AuthError(j.location);
@@ -148,7 +154,10 @@
     challenges: uid => `/challenges/${uid}`,
     notes: uid => `/notion/${uid}`,
     growth: uid => `/growth/${uid}`,
-    sessions: uid => `/sessions/${uid}`
+    sessions: uid => `/sessions/${uid}`,
+    rubrics: uid => `/rubric-progress/${uid}`,
+    skills: uid => `/skill/${uid}`,
+    reflection: uid => `/reflection/${uid}`
   };
 
   async function ensure(key, force) {
@@ -168,12 +177,17 @@
       challenges: ["challenges", "checkin"],
       notes: ["notes"],
       growth: ["growth"],
-      sessions: ["sessions"]
+      sessions: ["sessions"],
+      rubrics: ["rubrics"],
+      skills: ["skills"],
+      reflection: ["reflection"]
     }[view] || [];
   }
 
   // Inspiratiesessies zijn niet op elke school in gebruik, dus ze staan achter een instelling
   const showSessions = () => !S.settings.hideSessions;
+  // De school kan het reflectiemoment uitzetten, dat staat in de gegevens van de site
+  const showReflection = () => S.root?.reflectionVisible !== false;
 
   /* ---------- Shadow root ---------- */
 
@@ -342,6 +356,10 @@
     { id: "notes", label: "Ideeën", icon: "book" },
     { id: "growth", label: "Groei in beeld", icon: "trend" },
     { id: "sessions", label: "Inspiratiesessies", icon: "spark" },
+    { id: "kerndoelen", label: "Kerndoelen", icon: "cap", group: "Leren" },
+    { id: "rubrics", label: "Rubrics", icon: "grid" },
+    { id: "skills", label: "Skills", icon: "gauge" },
+    { id: "reflection", label: "Reflectie", icon: "talk" },
     { id: "chat", label: "Chat", icon: "chat", group: "Samen" }
   ];
 
@@ -353,8 +371,13 @@
     notes: () => ["Ideeën", "Verzamel inspiratie voor nieuwe challenges"],
     sessions: () => ["Inspiratiesessies", "Meld je aan en kijk terug op sessies"],
     growth: () => ["Groei in beeld", "Jouw ontwikkeling in kernwaarden en werelden"],
+    kerndoelen: () => ["Kerndoelen", "Werk aan de kerndoelen per leergebied"],
+    rubrics: () => ["Rubrics", "Kijk per challenge waar je staat"],
+    skills: () => ["Skills", "Bekijk je skills en werk eraan"],
+    reflection: () => [S.data.reflection?.intro?.title || "Reflectie", "Reflecteer op je leerervaringen"],
     chat: () => ["Chat", "Praat veilig met je klasgenoten"]
   };
+  const navOn = n => (n.id !== "sessions" || showSessions()) && (n.id !== "reflection" || showReflection());
 
   let lastShell = "";
   let lastOverlay = null;
@@ -368,12 +391,13 @@
     const activeCount = (S.data.challenges?.challenges || []).filter(c => !has(c.endChallengeDate)).length;
 
     if (S.view === "sessions" && !showSessions()) S.view = "dashboard";
-    const shellKey = [S.view, showSessions(), S.settings.layout, S.settings.sidebarCompact, activeCount, S.user?.name, S.ui.room].join("|");
+    if (S.view === "reflection" && !showReflection()) S.view = "dashboard";
+    const shellKey = [S.view, showSessions(), showReflection(), S.settings.layout, S.settings.sidebarCompact, activeCount, S.user?.name, S.ui.room].join("|");
     const side = `
       <aside class="side">
         <div class="brand"><img class="logo-img" src="${LOGO}" alt=""><span>MyLearnQ<b>+</b></span></div>
         <nav class="nav">
-          ${NAV.filter(n => n.id !== "sessions" || showSessions()).map(n => `${n.group ? `<div class="nav-label">${n.group}</div>` : ""}<button data-nav="${n.id}" class="${S.view === n.id ? "active" : ""}" title="${n.label}">${icon(n.icon, 18)}<span>${n.label}</span>${navBadge(n.id, activeCount)}</button>`).join("")}
+          ${NAV.filter(navOn).map(n => `${n.group ? `<div class="nav-label">${n.group}</div>` : ""}<button data-nav="${n.id}" class="${S.view === n.id ? "active" : ""}" title="${n.label}">${icon(n.icon, 18)}<span>${n.label}</span>${navBadge(n.id, activeCount)}</button>`).join("")}
         </nav>
         <div class="side-foot nav">
           <button data-act="customize" title="Instellingen">${icon("sliders", 18)}<span>Instellingen</span></button>
@@ -441,9 +465,9 @@
     if (!dr) return null;
     if (dr.type === "ci") return "ci:" + dr.date + ":" + !!S.data.checkin;
     if (dr.type === "ciForm") return "ciForm:" + S.ui.form?.v + ":" + !!S.data.checkin;
-    if (dr.type === "chEdit" || dr.type === "sessRefl") return dr.type + ":" + S.ui.ed?.v;
+    if (ED_DRAWERS.includes(dr.type)) return dr.type + ":" + S.ui.ed?.v;
     if (dr.type === "settings") return ["settings", S.panelOnly, S.ui.setTab, JSON.stringify(S.settings), local.bgImage.length, local.customCss.length, local.classicCss.length].join(":");
-    if (dr.type === "panel") return "panel:" + dr.route;
+    if (dr.type === "panel") return "panel:" + (dr.url || dr.route);
     if (dr.type === "chatInfo") return "chatInfo:" + dr.id + ":" + LQChat.messages(dr.id).length;
     if (dr.type === "chatJoin") return "chatJoin:" + (dr.error || "");
     return dr.type;
@@ -478,6 +502,10 @@
         case "notes": return notesView();
         case "growth": return growthView();
         case "sessions": return sessionsView();
+        case "kerndoelen": return kerndoelenView();
+        case "rubrics": return rubricsView();
+        case "skills": return skillsView();
+        case "reflection": return reflectionView();
         case "chat": return chatView();
         default: return dashboardView();
       }
@@ -700,8 +728,10 @@
       <div class="quick">
         <button data-ciform="${nextSchoolDay()}">${icon("calendar", 20)}<div>Check-in<small>Plan je dag</small></div></button>
         <button data-act="chNew" ${full ? 'title="Je hebt het maximum aantal open challenges"' : ""}>${icon("plus", 20)}<div>Challenge<small>${full ? "Maximum bereikt" : "Start iets nieuws"}</small></div></button>
-        <button data-panel="notes">${icon("book", 20)}<div>Idee<small>Schrijf het op</small></div></button>
-        <button data-panel="growth">${icon("trend", 20)}<div>Reflectie<small>Jouw groei</small></div></button>
+        <button data-act="noteNew">${icon("book", 20)}<div>Idee<small>Schrijf het op</small></div></button>
+        ${showReflection() ? `<button data-nav="reflection">${icon("talk", 20)}<div>Reflectie<small>Kijk terug</small></div></button>` : `<button data-nav="growth">${icon("trend", 20)}<div>Groei<small>Jouw ontwikkeling</small></div></button>`}
+        <button data-nav="skills">${icon("gauge", 20)}<div>Skills<small>Werk aan jezelf</small></div></button>
+        <button data-nav="kerndoelen">${icon("cap", 20)}<div>Kerndoelen<small>Per leergebied</small></div></button>
       </div>
     </section>`;
   }
@@ -1063,8 +1093,26 @@
     });
     let j = null;
     try { j = await r.json(); } catch (e) {}
-    if (j?.type === "redirect") throw new AuthError(j.location);
+    if (j?.type === "redirect") {
+      if (/^\/(login|auth)/.test(j.location || "")) throw new AuthError(j.location);
+      return j;
+    }
     if (!r.ok || j?.type !== "success") throw new Error(actionError(j) || "Opslaan mislukt (" + r.status + ")");
+    return j;
+  }
+
+  // JSON naar de eigen API van de site, zoals de site dat zelf ook doet
+  async function apiJson(url, method, body) {
+    const r = await fetch(url, {
+      method, credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    if (r.status === 401) throw new AuthError("/login");
+    let j = null;
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok || j?.success === false) throw new Error(j?.error || j?.message || "Dat lukte niet (" + r.status + ")");
+    return j;
   }
 
   function actionError(j) {
@@ -1195,6 +1243,16 @@
     </article>`;
   }
 
+  // Knoppen die de site per fase toont: afronden aanvragen, presentatie aanvragen, verwijderen
+  function challengeButtons(c, ph) {
+    const busy = S.ui.chBusy ? "disabled" : "";
+    const b = [];
+    if (ph.idx === 1) b.push(`<button class="btn" data-act="chComplete" data-id="${c.challengeId}" ${busy}>${icon("check", 16)}Afronden aanvragen</button>`);
+    if (ph.idx === 2 && !has(c.scheduledPresentationDate)) b.push(`<button class="btn" data-act="chPresent" data-id="${c.challengeId}" ${busy}>${icon("flag", 16)}Presentatie aanvragen</button>`);
+    if (c.ownerId === S.uid && ph.idx < 3) b.push(`<button class="btn ghost icon" data-act="chDelete" data-id="${c.challengeId}" title="Challenge verwijderen" ${busy}>${icon("trash", 16)}</button>`);
+    return b.join("");
+  }
+
   function challengeDetail() {
     const c = (S.data.challenges?.challenges || []).find(x => x.challengeId === S.ui.chDetail);
     if (!c) { S.ui.chDetail = null; return challengesView(); }
@@ -1213,6 +1271,7 @@
 
     return `
       <div class="toolbar"><button class="btn ghost" data-act="chBack">${icon("left", 16)}Terug naar challenges</button><div class="grow"></div>
+        ${challengeButtons(c, ph)}
         <button class="btn primary" data-act="chEdit" data-id="${c.challengeId}">${icon("edit", 16)}Bewerken</button></div>
       <section class="card">
         <div class="detail-h"><div style="flex:1">
@@ -1253,20 +1312,20 @@
     const d = S.data.notes;
     if (d?._error) return errorCard(d._error);
     const notes = d?.notes || [];
-    const head = `<div class="toolbar"><div class="grow"></div><button class="btn primary" data-panel="notes">${icon("plus", 16)}Nieuw idee</button></div>`;
+    const head = `<div class="toolbar"><div class="grow"></div><button class="btn primary" data-act="noteNew">${icon("plus", 16)}Nieuw idee</button></div>`;
     if (!notes.length) {
       return head + `<div class="card"><div class="empty" style="padding:70px 16px"><div class="big">${icon("book", 26)}</div>
         <h2 style="margin:0;color:var(--text);font-size:18px">Nog geen ideeën</h2>
         <p style="margin:0;max-width:340px">Schrijf hier ideeën op voor toekomstige challenges, zodat je ze niet vergeet.</p>
-        <button class="btn primary" data-panel="notes">${icon("plus", 16)}Eerste idee toevoegen</button></div></div>`;
+        <button class="btn primary" data-act="noteNew">${icon("plus", 16)}Eerste idee toevoegen</button></div></div>`;
     }
     // Het precieze formaat van een notitie is onbekend, dus we kiezen de meest logische velden
     const pick = (n, ks) => { for (const k of ks) if (has(n[k])) return n[k]; return ""; };
     return head + `<div class="grid cols-auto">${notes.map(n => `
-      <article class="card ch clickable" data-panel="notes">
-        <h3>${esc(pick(n, ["title", "name", "subject"]) || "Idee")}</h3>
-        <p class="lq" style="-webkit-line-clamp:5">${esc(pick(n, ["content", "description", "text", "body"]))}</p>
-        <div class="foot">${has(n.createdAt || n.creationDate) ? `<span>${fmt(n.createdAt || n.creationDate, { day: "numeric", month: "short", year: "numeric" })}</span>` : ""}</div>
+      <article class="card ch clickable note" data-note="${n.noteId}" style="--c:${NOTE_COLORS[n.color] || NOTE_COLORS.yellow}">
+        ${has(pick(n, ["title", "name", "subject"])) ? `<h3>${esc(pick(n, ["title", "name", "subject"]))}</h3>` : ""}
+        <p class="lq" style="-webkit-line-clamp:7">${esc(pick(n, ["content", "description", "text", "body"])) || `<span class="faint">Leeg briefje</span>`}</p>
+        <div class="foot">${has(n.updatedAt || n.createdAt || n.creationDate) ? `<span>${fmt(n.updatedAt || n.createdAt || n.creationDate, { day: "numeric", month: "short", year: "numeric" })}</span>` : ""}</div>
       </article>`).join("")}</div>`;
   }
 
@@ -1282,7 +1341,7 @@
       <div><div class="eyebrow">${esc(d?.intro?.title || "Mijn jaar in beeld")}</div>
         <h2>${d?.latestEntry ? "Jouw groei" : "Nog geen reflectie"}</h2>
         <p>${esc(d?.intro?.description || "")}</p>
-        <button class="btn primary" style="margin-top:14px" data-panel="growth">${icon("edit", 16)}${d?.latestEntry ? "Reflectie bekijken" : "Reflectie invullen"}</button>
+        ${showReflection() ? `<button class="btn primary" style="margin-top:14px" data-nav="reflection">${icon("edit", 16)}${d?.latestEntry ? "Reflectie bekijken" : "Reflectie invullen"}</button>` : ""}
       </div>
       <div class="stats">
         <div class="stat"><b>${d?.challengeCount ?? 0}</b><span>Challenges</span></div>
@@ -1540,10 +1599,13 @@
       </div>`;
   }
 
+  // Laden met een formulier in S.ui.ed
+  const ED_DRAWERS = ["chEdit", "sessRefl", "skAdd", "skMeasure", "reflEntry", "note"];
+
   // Het formulier in de open lade, als die er een heeft
   function openForm() {
     const t = S.ui.drawer?.type;
-    return t === "ciForm" ? S.ui.form : t === "chEdit" || t === "sessRefl" ? S.ui.ed : null;
+    return t === "ciForm" ? S.ui.form : ED_DRAWERS.includes(t) ? S.ui.ed : null;
   }
 
   function bumpEd() { if (S.ui.ed) S.ui.ed.v++; render(); }
@@ -1617,6 +1679,551 @@
       if (S.data.checkin) ensure("checkin", true);
       toast(isNew ? "Challenge aangemaakt" : "Challenge opgeslagen");
     });
+  }
+
+  /* ---------- Kerndoelen ---------- */
+
+  // De kerndoelen zijn vaste lesstof op de site, dus we lezen de pagina's zelf
+  const SUBJECTS = [
+    { slug: "dutch-language", key: "nl", name: "Nederlands", sub: "Lezen, schrijven en communiceren" },
+    { slug: "arithmetic-math", key: "re", name: "Rekenen en wiskunde", sub: "Getallen, patronen en problemen oplossen" },
+    { slug: "digital-literacy", key: "dg", name: "Digitale geletterdheid", sub: "Slim en veilig met digitale technologie" },
+    { slug: "citizenship", key: "bg", name: "Burgerschap", sub: "Samenleven, democratie en meedoen" }
+  ];
+  const picto = (key, size = 48) => (typeof LQ_PICTOS !== "undefined" && LQ_PICTOS.svg(key, size)) || "";
+  const txt = el => (el?.textContent || "").replace(/\s+/g, " ").trim();
+  S.kd = {};
+
+  async function loadDoc(path) {
+    const r = await fetch(path, { credentials: "same-origin" });
+    if (r.url && /^\/(login|auth)/.test(new URL(r.url).pathname)) throw new AuthError("/login");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return new DOMParser().parseFromString(await r.text(), "text/html");
+  }
+
+  function kdLoad(path, parse) {
+    if (S.kd[path]) return S.kd[path];
+    const e = (S.kd[path] = { loading: true, items: [] });
+    loadDoc(path)
+      .then(doc => { e.items = parse(doc); })
+      .catch(err => { if (err instanceof AuthError) S.error = "auth"; else e.error = String(err.message || err); })
+      .finally(() => { e.loading = false; render(); });
+    return e;
+  }
+
+  function parseParts(doc, slug) {
+    const seen = new Set();
+    return [...doc.querySelectorAll("main a[href]")].map(a => {
+      const m = new RegExp(`/${slug}/(part-(\\d+))/`).exec(a.getAttribute("href"));
+      if (!m || seen.has(m[1])) return null;
+      seen.add(m[1]);
+      const ps = a.querySelectorAll("p");
+      return { part: m[1], n: Number(m[2]), label: txt(ps[0]), title: txt(a.querySelector("h2")), meta: txt(ps[1]) };
+    }).filter(Boolean);
+  }
+
+  function parseCards(doc, slug, part) {
+    const seen = new Set();
+    return [...doc.querySelectorAll("main a[href]")].map(a => {
+      const href = a.getAttribute("href");
+      if (!new RegExp(`/${slug}/${part}/[^/]+/`).test(href) || seen.has(href)) return null;
+      seen.add(href);
+      const h = a.querySelector("h2");
+      const level = [...(h?.parentElement?.querySelectorAll("span") || [])].map(txt).find(t => /^Level/i.test(t)) || "";
+      return { href, num: txt(a.querySelector("div")), title: txt(h), level, desc: txt(a.querySelector("p")) };
+    }).filter(Boolean);
+  }
+
+  function kerndoelenView() {
+    const base = "/courses/core-objectives";
+    const s = SUBJECTS.find(x => x.slug === S.ui.kdSubject);
+    if (!s) {
+      return `<div class="grid cols-auto">${SUBJECTS.map(x => `
+        <article class="card kd-tile clickable" data-kd="${x.slug}">
+          <div class="picto">${picto("leergebied/" + x.key, 52)}</div>
+          <div><h3>${esc(x.name)}</h3><p class="muted">${esc(x.sub)}</p></div>
+        </article>`).join("")}</div>`;
+    }
+
+    const part = S.ui.kdPart;
+    const crumbs = `<div class="toolbar">
+      <button class="btn ghost" data-act="kdBack">${icon("left", 16)}${part ? esc(s.name) : "Alle leergebieden"}</button>
+      <div class="grow"></div>
+      <a class="btn sm ghost" href="${base}/${s.slug}${part ? "/" + part : ""}/${S.uid}" target="_blank" rel="noopener">${icon("external", 14)}Op de site</a>
+    </div>`;
+    const loading = `<div class="card"><div class="loader" style="height:200px"><div class="spin"></div></div></div>`;
+
+    if (!part) {
+      const st = kdLoad(`${base}/${s.slug}/${S.uid}`, doc => parseParts(doc, s.slug));
+      if (st.loading) return crumbs + loading;
+      if (st.error) return crumbs + errorCard(st.error);
+      return crumbs + `<div class="grid cols-auto">${st.items.map(p => `
+        <article class="card kd-tile clickable" data-kdpart="${p.part}">
+          <div class="picto">${picto(`leergebied/${s.key}-${p.n}`, 48) || picto("leergebied/" + s.key, 48)}</div>
+          <div><div class="eyebrow">${esc(p.label || "Deel " + p.n)}</div><h3>${esc(p.title)}</h3><p class="muted">${esc(p.meta)}</p></div>
+        </article>`).join("")}</div>`;
+    }
+
+    const parts = S.kd[`${base}/${s.slug}/${S.uid}`]?.items || [];
+    const p = parts.find(x => x.part === part);
+    const st = kdLoad(`${base}/${s.slug}/${part}/${S.uid}`, doc => parseCards(doc, s.slug, part));
+    if (st.loading) return crumbs + loading;
+    if (st.error) return crumbs + errorCard(st.error);
+    const head = `<section class="card hero" style="align-items:center">
+      <div class="picto">${picto(`leergebied/${s.key}-${p?.n || 0}`, 56) || picto("leergebied/" + s.key, 56)}</div>
+      <div><div class="eyebrow">${esc(s.name)}${p?.label ? ", " + esc(p.label.toLowerCase()) : ""}</div><h2>${esc(p?.title || "Kaarten")}</h2><p>${esc(p?.meta || "")}</p></div>
+    </section>`;
+    if (!st.items.length) {
+      return crumbs + head + `<div class="card"><div class="empty" style="padding:56px 16px"><div class="big">${icon("cap", 26)}</div>
+        <h2>Dit onderdeel is nog in ontwikkeling</h2><p style="margin:0">Er komen binnenkort kaarten bij.</p></div></div>`;
+    }
+    return crumbs + head + `<section class="card"><div class="list">${st.items.map(c => `
+      <div class="item clickable" data-kdcard="${esc(c.href)}" data-title="${esc(c.num + " " + c.title)}">
+        <div class="blk">${esc(c.num)}</div>
+        <div class="body"><b>${esc(c.title)}</b>${c.level ? ` <span class="pill">${esc(c.level)}</span>` : ""}
+          <div class="meta"><span>${esc(c.desc)}</span></div></div>
+        ${icon("right", 16)}
+      </div>`).join("")}</div></section>`;
+  }
+
+  /* ---------- Rubrics ---------- */
+
+  S.rb = {};
+  // De schuif van de site loopt van 0 tot 100, hoog is beter. Vier niveaus van elk een kwart.
+  const rbLevel = v => v == null ? 0 : Math.min(4, Math.max(1, Math.ceil((Number(v) || 1) / 25)));
+  const RB_CENTER = { 4: 88, 3: 63, 2: 38, 1: 13 };
+
+  function rbLoad(id) {
+    if (S.rb[id]) return S.rb[id];
+    const e = (S.rb[id] = { loading: true, phases: [] });
+    const names = { 1: "Voorbereiding", 2: "Uitvoering", 3: "Evaluatie" };
+    Promise.all([1, 2, 3].map(n => fetch(`/api/rubrics?phase=${n}&challengeId=${id}&userId=${S.uid}`, { credentials: "same-origin" }).then(r => {
+      if (r.status === 401) throw new AuthError("/login");
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })))
+      .then(res => { e.phases = res.map((rubrics, i) => ({ id: i + 1, name: names[i + 1], rubrics: rubrics || [] })).filter(p => p.rubrics.length); })
+      .catch(err => { if (err instanceof AuthError) S.error = "auth"; else e.error = String(err.message || err); })
+      .finally(() => { e.loading = false; render(); });
+    return e;
+  }
+
+  function rbRow(id) {
+    for (const st of Object.values(S.rb)) for (const p of st.phases || []) for (const r of p.rubrics) for (const row of r.rows || []) if (row.row_id === id) return row;
+    return null;
+  }
+
+  function rubricsView() {
+    const d = S.data.rubrics;
+    if (d?._error) return errorCard(d._error);
+    const chs = d?.challenges || [];
+    if (!chs.length) return `<div class="card"><div class="empty" style="padding:60px 16px"><div class="big">${icon("grid", 26)}</div>Je hebt nog geen challenges om een rubric bij in te vullen.</div></div>`;
+    if (!chs.some(c => c.challengeId === S.ui.rbCh)) S.ui.rbCh = chs.some(c => c.challengeId === d.initialChallengeId) ? d.initialChallengeId : chs[0].challengeId;
+    const st = rbLoad(S.ui.rbCh);
+
+    const head = `<div class="toolbar">
+      <label class="input">${icon("target", 16)}<select id="rb-ch">${chs.map(c => `<option value="${c.challengeId}" ${c.challengeId === S.ui.rbCh ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select></label>
+      <div class="grow"></div>
+      <span class="rb-legend"><i class="me"></i>Jij <i class="coach"></i>Coach</span>
+    </div>`;
+    if (st.loading) return head + `<div class="card"><div class="loader" style="height:220px"><div class="spin"></div></div></div>`;
+    if (st.error) return head + errorCard(st.error);
+    if (!st.phases.length) return head + `<div class="card"><div class="empty">Voor deze challenge zijn nog geen rubrics.</div></div>`;
+
+    return head + st.phases.map(p => {
+      const open = !(S.ui.rbClosed || []).includes(p.id);
+      const rows = p.rubrics.flatMap(r => r.rows || []);
+      const filled = rows.filter(r => r.student_score != null).length;
+      return `<section class="card">
+        <button class="card-h rb-ph" data-rbph="${p.id}"><h2>${esc(p.name)}fase</h2><span class="pill ${filled === rows.length ? "ok" : ""}">${filled} van ${rows.length}</span>${icon(open ? "up" : "down", 16)}</button>
+        ${open ? p.rubrics.map(r => `<div class="rb">
+          <h3>${esc(r.title)}</h3>
+          ${(r.rows || []).map(row => {
+            const me = rbLevel(row.student_score), co = rbLevel(row.coach_score);
+            return `<div class="rb-row">
+              <div class="rb-h"><b>${esc(row.title)}</b>${has(row.subtitle) ? `<span class="muted">${esc(row.subtitle)}</span>` : ""}
+                <span class="grow"></span>${row.student_score == null ? `<span class="pill warn">Nog invullen</span>` : ""}</div>
+              <div class="rb-lv">${[4, 3, 2, 1].map(l => `<button class="${me === l ? "me" : ""} ${co === l ? "coach" : ""}" data-rbrow="${row.row_id}" data-rblv="${l}">
+                ${esc(row["score_" + l] || "")}${me === l || co === l ? `<span class="tags">${me === l ? "<i class=me>Jij</i>" : ""}${co === l ? "<i class=coach>Coach</i>" : ""}</span>` : ""}</button>`).join("")}</div>
+              <input type="range" class="rb-range ${row.student_score == null ? "empty" : ""}" min="0" max="100" value="${row.student_score ?? 50}" data-rbr="${row.row_id}" aria-label="${esc(row.title)}">
+            </div>`;
+          }).join("")}
+        </div>`).join("") : ""}
+      </section>`;
+    }).join("");
+  }
+
+  async function rbSave(rowId, score) {
+    const row = rbRow(rowId);
+    if (!row) return;
+    const before = row.student_score;
+    row.student_score = Math.max(0, Math.min(100, Math.round(score)));
+    render();
+    try {
+      await apiJson("/api/rubric-assessments", "PATCH", { challenge_id: S.ui.rbCh, rubric_row_id: rowId, user_id: S.uid, student_score: row.student_score });
+      toast("Opgeslagen");
+    } catch (e) {
+      if (e instanceof AuthError) { S.error = "auth"; return render(); }
+      row.student_score = before;
+      render();
+      toast(e.message || "Opslaan lukte niet");
+    }
+  }
+
+  /* ---------- Skills ---------- */
+
+  const SKILLS = [
+    ["Planning/Prioritering", "#4E3B8E", "Plannen", "Heb ik overzicht en kan ik prioriteren?"],
+    ["Organisatie", "#6F57AB", "Organiseren", "Organiseer ik mijn (school)werk goed?"],
+    ["Timemanagement", "#3C84C5", "Tijd goed besteden", "Besteed ik mijn tijd goed?"],
+    ["(Werk)geheugen", "#5AAFD7", "Iets onthouden en terugvinden", "Kan ik relevante informatie onthouden en terugvinden?"],
+    ["Metacognitie", "#57BD4C", "Nadenken over hoe je leert en werkt", "Denk ik na over hoe ik iets leer of maak?"],
+    ["Reactie-inhibitie", "#F4CF2B", "Even wachten met reageren", "Kan ik de behoefte om te reageren uitstellen?"],
+    ["Emotieregulatie", "#F4A124", "Omgaan met emoties", "Zet ik mijn emoties constructief in?"],
+    ["Volgehouden aandacht", "#F48320", "Aandacht erbij houden", "Kan ik mijn aandacht er goed bijhouden?"],
+    ["Doelgericht gedrag", "#ED2839", "Werken met een doel", "Ga ik door tot ik mijn doel bereikt heb?"],
+    ["Taakinitiatie", "#D7115C", "Jezelf in beweging brengen", "Begin ik zodra het kan en past aan mijn werk?"],
+    ["Flexibiliteit", "#7C0030", "Aanpassen aan veranderingen", "Ga ik goed om met veranderende omstandigheden?"]
+  ].map(([key, color, simple, question]) => ({ key, color, simple, question }));
+  const skill = key => SKILLS.find(s => s.key === key) || { key, color: "#6b7280", simple: key, question: "" };
+  const SK_SCALE = [[1, "Nooit", "(Bijna) nooit zichtbaar"], [2, "Zelden", "Zelden zichtbaar"], [3, "Soms", "Soms zichtbaar"], [4, "Vaak", "Vaak zichtbaar"], [5, "Altijd", "(Bijna) altijd zichtbaar"]];
+  const SK_STATUS = { pending_coach: ["warn", "Wacht op je coach"], active: ["acc", "Mee bezig"], completing: ["warn", "Afronden aangevraagd"], approved: ["ok", "Afgerond"], rejected: ["bad", "Niet goedgekeurd"] };
+  const SK_MAX = 3;
+
+  function ivLabel(x) {
+    const d = S.data.skills;
+    return x.customLabel || (d?.availableInterventions || []).find(a => a.id === x.interventionId)?.label || "Eigen aanpak";
+  }
+
+  function sparkline(points, color) {
+    if (!points || points.length < 2) return "";
+    const w = 64, h = 20, n = points.length;
+    const xy = points.map((p, i) => `${(i / (n - 1) * (w - 4) + 2).toFixed(1)},${(h - 2 - (p.visibility - 1) / 4 * (h - 4)).toFixed(1)}`).join(" ");
+    return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${xy}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+
+  function skillsView() {
+    const d = S.data.skills;
+    if (d?._error) return errorCard(d._error);
+    const ivs = d?.studentInterventions || [];
+    const open = ivs.filter(x => ["pending_coach", "active", "completing"].includes(x.status));
+    const done = ivs.filter(x => ["approved", "rejected"].includes(x.status));
+    const free = Math.max(0, SK_MAX - open.length);
+    const canMeasure = (d?.assessmentRound || []).length > 0;
+
+    const head = `<div class="toolbar">
+      <button class="btn" data-act="skAdd" ${free ? "" : "disabled"}>${icon("plus", 16)}Skill toevoegen <span class="muted">(${free} ${free === 1 ? "plek" : "plekken"} vrij)</span></button>
+      <div class="grow"></div>
+      ${canMeasure ? `<button class="btn primary" data-act="skMeasure">${icon("gauge", 16)}Nieuwe skill-meting</button>` : ""}
+    </div>`;
+
+    const ivCard = x => {
+      const s = skill(x.skillKey), [cls, label] = SK_STATUS[x.status] || ["", x.status];
+      const when = has(x.startDate) ? `${fmt(x.startDate, { day: "numeric", month: "short" })}${has(x.endDate) ? " tot " + fmt(x.endDate, { day: "numeric", month: "short" }) : ""}` : x.durationWeeks ? `${x.durationWeeks} ${x.durationWeeks === 1 ? "week" : "weken"}` : "";
+      const acts = x.status === "active" ? `<button class="btn sm" data-act="skReq" data-id="${x.id}">${icon("check", 14)}Afronden aanvragen</button>`
+        : x.status === "pending_coach" ? `<button class="btn sm ghost" data-act="skCancel" data-id="${x.id}">Intrekken</button>` : "";
+      return `<article class="card sk-iv" style="--c:${s.color}">
+        <div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><div class="eyebrow">${esc(s.simple)}</div><h3>${esc(ivLabel(x))}</h3></div><span class="pill ${cls}">${label}</span></div>
+        ${when || has(x.coachNote) ? `<div class="meta">${when ? `<span>${icon("calendar", 13)} ${esc(when)}</span>` : ""}${has(x.coachNote) ? `<span>Coach: ${esc(x.coachNote)}</span>` : ""}</div>` : ""}
+        ${acts ? `<div class="btns sess-acts">${acts}</div>` : ""}
+      </article>`;
+    };
+
+    const openHtml = open.length ? `<div class="grid cols-auto">${open.map(ivCard).join("")}</div>`
+      : `<div class="card"><div class="empty" style="padding:36px 16px"><div class="big">${icon("gauge", 26)}</div>Werk aan skills. Kies er ${free === 1 ? "1" : "één"} om mee te beginnen.
+        ${free ? `<button class="btn primary" data-act="skAdd">${icon("plus", 16)}Skill toevoegen</button>` : ""}</div></div>`;
+
+    // Overzicht van de metingen, zoals op de site
+    const f = S.ui.skFilter || "all";
+    const val = r => f === "student" ? r.studentVisibility : f === "coach" ? r.coachVisibility : r.visibility;
+    const rank = (d?.assessmentRanking || []).slice();
+    if (f !== "all") rank.sort((a, b) => (val(a) ?? 9) - (val(b) ?? 9));
+    const vals = rank.map(val).filter(v => v != null);
+    const count = f === "student" ? d?.assessmentStudentRoundCount : f === "coach" ? d?.assessmentCoachRoundCount : d?.assessmentRoundCount;
+    const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : null;
+    const ranking = rank.length ? `<section class="card">
+      <div class="card-h"><h2>Afgenomen skill-metingen</h2>
+        <div class="seg">${[["all", "Alles"], ["student", "Leerling"], ["coach", "Coach"]].map(([k, l]) => `<button data-skf="${k}" class="${f === k ? "active" : ""}">${l}</button>`).join("")}</div></div>
+      <p class="muted" style="margin:0 0 6px;font-size:12.5px">${count ? `Op basis van ${count} ${count === 1 ? "meting" : "metingen"}${avg ? `, gemiddeld ${avg} van 5` : ""}. ` : ""}Bovenaan staat waar je het meeste aan kunt werken.</p>
+      <div class="list">${rank.map((r, i) => {
+        const s = skill(r.skillKey), v = val(r);
+        return `<div class="item sk-row" title="${esc(s.question)}">
+          <div class="blk">${i + 1}</div><i class="dot" style="background:${s.color}"></i>
+          <div class="body"><b>${esc(s.simple)}</b><div class="meta"><span>${esc(r.skillKey)}</span></div></div>
+          ${v == null ? `<span class="muted" style="font-size:12px">Geen metingen</span>` : `<div class="bar" style="width:90px"><i style="width:${v / 5 * 100}%;background:${s.color}"></i></div><span class="sk-v">${v.toFixed(1)}</span>`}
+          ${f === "all" ? sparkline(d.assessmentTrend?.[r.skillKey], s.color) : ""}
+        </div>`;
+      }).join("")}</div>
+    </section>` : "";
+
+    const doneHtml = done.length ? `<section class="card"><div class="card-h"><h2>Afgeronde skills</h2></div>
+      <div class="list">${done.map(x => { const s = skill(x.skillKey), [cls, label] = SK_STATUS[x.status]; return `<div class="item"><i class="dot" style="background:${s.color};margin-top:6px"></i><div class="body"><b>${esc(ivLabel(x))}</b><div class="meta"><span>${esc(s.simple)}</span></div></div><span class="pill ${cls}">${label}</span></div>`; }).join("")}</div></section>` : "";
+
+    return head + openHtml + ranking + doneHtml;
+  }
+
+  function openSkillAdd() {
+    S.ui.ed = { kind: "skAdd", skill: null, iv: undefined, custom: "", weeks: 2, v: 0, saving: false, error: "", dirty: false };
+    S.ui.drawer = { type: "skAdd" };
+    render();
+  }
+
+  function skillAddDrawer() {
+    const ed = S.ui.ed, d = S.data.skills;
+    if (!ed || !d) return "";
+    const taken = new Set((d.studentInterventions || []).filter(x => ["pending_coach", "active", "completing"].includes(x.status)).map(x => x.skillKey));
+    if (!ed.skill) {
+      const order = (d.assessmentRanking || []).map(r => r.skillKey);
+      const list = SKILLS.slice().sort((a, b) => (order.indexOf(a.key) + 99) % 99 - (order.indexOf(b.key) + 99) % 99);
+      return drawer("Skill toevoegen", `<p class="muted" style="margin:0 0 14px">Kies een skill. Bovenaan staan de skills waar je volgens je metingen het meeste aan kunt werken.</p>
+        <div class="list">${list.map(s => `<button class="item clickable sk-pick" data-skpick="${esc(s.key)}" ${taken.has(s.key) ? "disabled" : ""}>
+          <i class="dot" style="background:${s.color};margin-top:6px"></i>
+          <div class="body"><b>${esc(s.simple)}</b><div class="meta"><span>${esc(s.question)}</span></div></div>
+          ${taken.has(s.key) ? `<span class="pill">Al gekozen</span>` : icon("right", 16)}</button>`).join("")}</div>`);
+    }
+    const s = skill(ed.skill);
+    const ivs = (d.availableInterventions || []).filter(a => a.skillKey === ed.skill);
+    const ok = ed.iv === null ? ed.custom.trim() : ed.iv !== undefined;
+    const body = `<button class="btn ghost sm" data-act="skBackPick" style="margin-bottom:10px">${icon("left", 14)}Andere skill</button>
+      <div class="sk-head" style="--c:${s.color}"><i class="dot" style="background:${s.color}"></i><div><b>${esc(s.simple)}</b><div class="muted">${esc(s.question)}</div></div></div>
+      <div class="field"><label>Kies een aanpak</label>
+        <div class="list sk-ivs">${ivs.map(a => `<button class="item clickable ${ed.iv === a.id ? "on" : ""}" data-skiv="${a.id}"><span class="radio"></span><div class="body">${esc(a.label)}</div></button>`).join("")}
+          <button class="item clickable ${ed.iv === null ? "on" : ""}" data-skiv="custom"><span class="radio"></span><div class="body">Zelf omschrijven (samen met coach)</div></button></div>
+        ${ed.iv === null ? `<input id="sk-custom" data-skcustom placeholder="Omschrijf jouw aanpak" value="${esc(ed.custom)}" style="margin-top:8px">` : ""}
+      </div>
+      <div class="field"><label>Hoe lang wil je hiermee aan de slag? <span class="muted">(${ed.weeks === 1 ? "1 week" : ed.weeks + " weken"})</span></label>
+        <div class="weeks">${Array.from({ length: 12 }, (_, i) => i + 1).map(n => `<button class="${ed.weeks === n ? "on" : ""}" data-skw="${n}" style="--c:${s.color}">${n}</button>`).join("")}</div>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:0">Je coach krijgt een aanvraag voor een gesprek. Daarna kun je ermee aan de slag.</p>
+      ${edFoot(ed, "skAddSave", "Kies deze skill", !ok)}`;
+    return drawer("Skill toevoegen", body);
+  }
+
+  async function saveSkillAdd() {
+    const ed = S.ui.ed;
+    if (!ed || ed.saving || !ed.skill) return;
+    if (ed.iv === undefined) return edFail("Kies een aanpak.");
+    if (ed.iv === null && !ed.custom.trim()) return edFail("Omschrijf je eigen aanpak.");
+    const fields = { skillKey: ed.skill, interventionId: ed.iv === null ? "" : String(ed.iv), durationWeeks: String(ed.weeks) };
+    if (ed.iv === null) fields.customLabel = ed.custom.trim();
+    await edRun(() => postAction("chooseIntervention", fields, `/skill/${S.uid}`), async () => {
+      await ensure("skills", true);
+      toast("Skill gekozen, je coach krijgt een seintje");
+    });
+  }
+
+  async function skillIvAction(name, id, msg) {
+    if (name === "cancelIntervention" && !confirm("Deze aanvraag intrekken?")) return;
+    if (name === "requestCompletion" && !confirm("Aan je coach vragen om deze skill af te ronden?")) return;
+    try {
+      await postAction(name, { id: String(id) }, `/skill/${S.uid}`);
+      await ensure("skills", true);
+      toast(msg);
+    } catch (e) {
+      if (e instanceof AuthError) { S.error = "auth"; return render(); }
+      toast(e.message || "Dat lukte niet");
+    }
+  }
+
+  function openSkillMeasure() {
+    S.ui.ed = { kind: "skMeasure", scores: {}, v: 0, saving: false, error: "", dirty: false };
+    S.ui.drawer = { type: "skMeasure" };
+    render();
+  }
+
+  function skillMeasureDrawer() {
+    const ed = S.ui.ed, round = S.data.skills?.assessmentRound || [];
+    if (!ed) return "";
+    const n = round.filter(r => ed.scores[r.statementId]).length;
+    const body = `<p class="muted" style="margin:0 0 14px">Hoe vaak is dit zichtbaar bij jou? Er zijn geen goede of foute antwoorden.</p>
+      ${round.map((r, i) => { const s = skill(r.skillKey); return `<div class="sk-q ${ed.missing?.includes(r.statementId) ? "bad" : ""}">
+        <p><span class="blk">${i + 1}</span>${esc(r.statement)}</p>
+        <div class="scale">${SK_SCALE.map(([v, short, long]) => `<button class="${ed.scores[r.statementId] === v ? "on" : ""}" data-skscore="${r.statementId}" data-v="${v}" title="${long}" style="--c:${s.color}">${short}</button>`).join("")}</div>
+      </div>`; }).join("")}
+      <p class="muted" style="font-size:12.5px;margin:4px 0 0">${n} van ${round.length} beantwoord</p>
+      ${edFoot(ed, "skMeasureSave", "Meting opslaan", n < round.length)}`;
+    return drawer("Nieuwe skill-meting", body);
+  }
+
+  async function saveSkillMeasure() {
+    const ed = S.ui.ed, round = S.data.skills?.assessmentRound || [];
+    if (!ed || ed.saving) return;
+    ed.missing = round.filter(r => !ed.scores[r.statementId]).map(r => r.statementId);
+    if (ed.missing.length) return edFail("Beantwoord alle stellingen.");
+    const responses = round.map(r => ({ statementId: r.statementId, skillKey: r.skillKey, isReverse: r.isReverse, score: ed.scores[r.statementId] ?? null }));
+    await edRun(() => postAction("submitAssessment", { responses }, `/skill/${S.uid}/assessment`), async () => {
+      await ensure("skills", true);
+      toast("Meting opgeslagen");
+    });
+  }
+
+  /* ---------- Reflectie ---------- */
+
+  function reflectionView() {
+    const d = S.data.reflection;
+    if (d?._error) return errorCard(d._error);
+    const entries = (d?.entries || []).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const total = (d?.phases || []).reduce((a, p) => a + (p.questions || []).length, 0);
+    const range = has(d?.intro?.startDate) && has(d?.intro?.endDate) ? `${fmt(d.intro.startDate, { day: "numeric", month: "long" })} tot ${fmt(d.intro.endDate, { day: "numeric", month: "long" })}` : "";
+    const hero = `<section class="card hero">
+      <div><div class="eyebrow">${esc(range || "Reflectiemoment")}</div>
+        <h2>${esc(d?.intro?.title || "Reflectie")}</h2>
+        <p>${esc(d?.intro?.description || "")}</p>
+        <button class="btn primary" style="margin-top:14px" data-act="rfNew">${icon("plus", 16)}Nieuwe reflectie</button>
+      </div>
+      <div class="stats"><div class="stat"><b>${entries.length}</b><span>Reflecties</span></div><div class="stat"><b>${(d?.phases || []).length}</b><span>Fases</span></div></div>
+    </section>`;
+    const phases = (d?.phases || []).length ? `<section class="card"><div class="card-h"><h2>Zo ziet een reflectie eruit</h2></div>
+      <div class="rf-steps">${d.phases.map((p, i) => `<div><span class="blk">${i + 1}</span><b>${esc(p.label)}</b><small class="muted">${esc(p.description || "")}</small></div>`).join("")}</div></section>` : "";
+    const list = entries.length ? `<section class="card"><div class="card-h"><h2>Eerdere reflecties</h2></div>
+      <div class="list">${entries.map(e => `<div class="item clickable" data-rf="${e.entryId}">
+        <div class="blk">${icon("talk", 15)}</div>
+        <div class="body"><b class="cap">${esc(fmt(e.createdAt, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</b>
+          <div class="meta"><span>${e.answerCount ?? 0} van ${total} vragen beantwoord</span>${e.updatedAt && e.updatedAt !== e.createdAt ? `<span>Aangepast ${esc(fmt(e.updatedAt, { day: "numeric", month: "short" }))}</span>` : ""}</div></div>
+        ${icon("right", 16)}</div>`).join("")}</div></section>`
+      : `<div class="card"><div class="empty" style="padding:40px 16px"><div class="big">${icon("talk", 26)}</div><h2>Nog geen reflecties</h2><p style="margin:0">Begin met je eerste reflectie, dan zie je hem hier terug.</p></div></div>`;
+    return hero + `<div class="grid dash"><div class="w-7">${list}</div><div class="w-5">${phases}</div></div>`;
+  }
+
+  async function openReflEntry(id) {
+    S.ui.ed = { kind: "refl", entryId: id, answers: {}, v: 0, saving: false, error: "", dirty: false, loading: !!id };
+    S.ui.drawer = { type: "reflEntry" };
+    render();
+    if (!id) return;
+    try {
+      const r = await fetchRoute(`/reflection/${S.uid}?entry=${id}`);
+      const ed = S.ui.ed;
+      if (ed?.entryId !== id) return;
+      ed.entry = r.selectedEntry;
+      for (const a of r.selectedEntry?.answers || []) if (a.questionId != null) ed.answers[a.questionId] = a.answerText || "";
+      ed.loading = false;
+      bumpEd();
+    } catch (e) {
+      if (e instanceof AuthError) { S.error = "auth"; return render(); }
+      if (S.ui.ed) { S.ui.ed.loading = false; edFail(e.message || "Laden mislukt"); }
+    }
+  }
+
+  function reflEntryDrawer() {
+    const ed = S.ui.ed, d = S.data.reflection;
+    if (!ed || !d) return "";
+    const title = ed.entryId ? "Reflectie van " + fmt(ed.entry?.createdAt || new Date(), { day: "numeric", month: "long" }) : "Nieuwe reflectie";
+    if (ed.loading) return drawer(title, `<div class="loader" style="height:200px"><div class="spin"></div></div>`);
+    const body = `${(d.phases || []).map((p, i) => `<div class="rf-phase">
+        <div class="rf-ph"><span class="blk">${i + 1}</span><div><b>${esc(p.label)}</b><small class="muted">${esc(p.description || "")}</small></div></div>
+        ${(p.questions || []).map(q => `<div class="field"><label for="rfq-${q.questionId}">${esc(q.questionText)}</label>
+          ${has(q.questionDescription) ? `<small class="muted" style="margin-top:-2px">${esc(q.questionDescription)}</small>` : ""}
+          <textarea id="rfq-${q.questionId}" data-rfq="${q.questionId}" rows="3">${esc(ed.answers[q.questionId] || "")}</textarea></div>`).join("")}
+      </div>`).join("")}
+      ${edFoot(ed, "rfSave", ed.entryId ? "Wijzigingen opslaan" : "Reflectie opslaan")}`;
+    const del = ed.entryId ? `<button class="btn sm ghost" data-act="rfDelete" title="Verwijderen">${icon("trash", 15)}Verwijderen</button>` : "";
+    return drawer(title, body, del, true);
+  }
+
+  async function saveReflEntry() {
+    const ed = S.ui.ed, d = S.data.reflection;
+    if (!ed || ed.saving) return;
+    const qs = (d?.phases || []).flatMap(p => p.questions || []);
+    if (!qs.some(q => String(ed.answers[q.questionId] || "").trim())) return edFail("Beantwoord minstens één vraag.");
+    const path = `/reflection/${S.uid}`;
+    // Bij aanpassen stuurt de site alleen de vragen die in de reflectie staan; nieuwe vragen sturen we mee
+    const ids = ed.entryId ? [...new Set([...(ed.entry?.answers || []).map(a => a.questionId).filter(x => x != null), ...qs.map(q => q.questionId)])] : qs.map(q => q.questionId);
+    const answers = ids.map(id => ({ questionId: id, answerText: ed.answers[id] ?? "" }));
+    await edRun(() => postAction(ed.entryId ? `update&entry=${ed.entryId}` : "create", { answers }, path), async () => {
+      await ensure("reflection", true);
+      toast("Reflectie opgeslagen");
+    });
+  }
+
+  async function deleteReflEntry() {
+    const ed = S.ui.ed;
+    if (!ed?.entryId || ed.saving) return;
+    if (!confirm("Deze reflectie verwijderen? Dat kan niet ongedaan worden.")) return;
+    ed.dirty = false;
+    await edRun(() => postAction(`delete&entry=${ed.entryId}`, {}, `/reflection/${S.uid}`), async () => {
+      await ensure("reflection", true);
+      toast("Reflectie verwijderd");
+    });
+  }
+
+  /* ---------- Ideeën (plakbriefjes) ---------- */
+
+  const NOTE_COLORS = { yellow: "#eab308", pink: "#ec4899", blue: "#3b82f6", green: "#22c55e" };
+
+  function openNote(id) {
+    const n = (S.data.notes?.notes || []).find(x => x.noteId === id);
+    S.ui.ed = { kind: "note", noteId: n?.noteId || null, content: n?.content || "", color: n?.color || "yellow", orig: n ? { content: n.content || "", color: n.color } : null, v: 0, saving: false, error: "", dirty: false };
+    S.ui.drawer = { type: "note" };
+    render();
+    setTimeout(() => overlayEl.querySelector("#note-text")?.focus(), 40);
+  }
+
+  function noteDrawer() {
+    const ed = S.ui.ed;
+    if (!ed) return "";
+    const body = `<div class="field"><label for="note-text">Je idee</label>
+        <textarea id="note-text" data-notetext rows="7" placeholder="Schrijf je idee op">${esc(ed.content)}</textarea></div>
+      <div class="field"><label>Kleur</label><div class="note-colors">${Object.entries(NOTE_COLORS).map(([k, c]) => `<button class="${ed.color === k ? "on" : ""}" data-ncolor="${k}" style="--c:${c}" title="${k}"></button>`).join("")}</div></div>
+      ${edFoot(ed, "noteSave", ed.noteId ? "Opslaan" : "Idee toevoegen")}`;
+    const del = ed.noteId ? `<button class="btn sm ghost" data-act="noteDelete" title="Verwijderen">${icon("trash", 15)}Verwijderen</button>` : "";
+    return drawer(ed.noteId ? "Idee" : "Nieuw idee", body, del);
+  }
+
+  async function saveNote() {
+    const ed = S.ui.ed;
+    if (!ed || ed.saving) return;
+    const content = ed.content.trim();
+    if (!content) return edFail("Schrijf eerst iets op.");
+    await edRun(async () => {
+      if (!ed.noteId) {
+        await apiJson("/api/sticky-notes/create", "POST", { userId: S.uid, content, color: ed.color, posX: 5 + Math.random() * 55, posY: 5 + Math.random() * 45 });
+        return;
+      }
+      if (content !== ed.orig.content) await apiJson("/api/sticky-notes/update", "PATCH", { noteId: ed.noteId, content, userId: S.uid });
+      if (ed.color !== ed.orig.color) await apiJson("/api/sticky-notes/update", "PATCH", { noteId: ed.noteId, color: ed.color, userId: S.uid });
+    }, async () => {
+      await ensure("notes", true);
+      toast(ed.noteId ? "Idee opgeslagen" : "Idee toegevoegd");
+    });
+  }
+
+  async function deleteNote() {
+    const ed = S.ui.ed;
+    if (!ed?.noteId || ed.saving) return;
+    if (!confirm("Dit idee verwijderen?")) return;
+    ed.dirty = false;
+    await edRun(() => postAction("delete", { noteId: String(ed.noteId), userId: String(S.uid) }, `/notion/${S.uid}`), async () => {
+      await ensure("notes", true);
+      toast("Idee verwijderd");
+    });
+  }
+
+  /* ---------- Challenge: verwijderen en aanvragen ---------- */
+
+  async function challengeApi(kind, id) {
+    const c = (S.data.challenges?.challenges || []).find(x => x.challengeId === id);
+    if (!c || S.ui.chBusy) return;
+    const ask = {
+      delete: `Weet je zeker dat je de challenge "${c.title}" wilt verwijderen? Dat kan niet ongedaan worden.`,
+      completion: "Aan je coach vragen of je deze challenge mag afronden?",
+      presentation: "Een presentatie aanvragen voor deze challenge?"
+    }[kind];
+    if (!confirm(ask)) return;
+    S.ui.chBusy = kind;
+    render();
+    try {
+      if (kind === "delete") await apiJson("/api/challenges/delete", "DELETE", { challengeId: id });
+      else await apiJson(`/api/challenges/request-${kind}`, "POST", { challengeId: id });
+      if (kind === "delete") S.ui.chDetail = null;
+      await ensure("challenges", true);
+      toast({ delete: "Challenge verwijderd", completion: "Je aanvraag is naar je coach gestuurd", presentation: "Je presentatie is aangevraagd" }[kind]);
+    } catch (e) {
+      if (e instanceof AuthError) { S.error = "auth"; return render(); }
+      toast(e.message || "Dat lukte niet");
+    } finally {
+      S.ui.chBusy = null;
+      render();
+    }
   }
 
   function errorCard(msg) {
@@ -1886,10 +2493,14 @@
     if (dr.type === "ciForm") return ciFormDrawer();
     if (dr.type === "chEdit") return chEditDrawer();
     if (dr.type === "sessRefl") return reflectionDrawer();
+    if (dr.type === "skAdd") return skillAddDrawer();
+    if (dr.type === "skMeasure") return skillMeasureDrawer();
+    if (dr.type === "reflEntry") return reflEntryDrawer();
+    if (dr.type === "note") return noteDrawer();
     if (dr.type === "settings") return settingsDrawer();
     if (dr.type.startsWith("chat")) return chatDrawer(dr);
     if (dr.type === "panel") {
-      const url = ROUTES[dr.route](S.uid);
+      const url = dr.url || ROUTES[dr.route](S.uid);
       return drawer(dr.title, `<iframe src="${url}" title="${esc(dr.title)}"></iframe>`,
         `<a class="btn sm ghost" href="${url}" target="_blank" rel="noopener">${icon("external", 14)}Nieuw tabblad</a>`, true);
     }
@@ -2015,6 +2626,7 @@
         <div class="set"><h3>Onderdelen</h3>
           ${sw("hideSessions", "Inspiratiesessies verbergen")}
           ${sw("hideFooter", "Voettekst onderaan verbergen")}
+          ${sw("cleanIcons", "Nette iconen in plaats van de plaatjes van MyLearnQ")}
         </div>`,
       advanced: () => {
         const css = S.panelOnly ? local.classicCss : local.customCss;
@@ -2067,7 +2679,7 @@
   }
 
   app.addEventListener("click", e => {
-    const el = e.target.closest("[data-nav],[data-act],[data-panel],[data-ch],[data-ci],[data-chf],[data-set],[data-wmove],[data-room],[data-ciform],[data-cikind],[data-cich],[data-cidur],[data-ciblock],[data-cidel],[data-ciitem],[data-look],[data-settab],[data-sessf],[data-edw],[data-edp]");
+    const el = e.target.closest("[data-nav],[data-act],[data-panel],[data-ch],[data-ci],[data-chf],[data-set],[data-wmove],[data-room],[data-ciform],[data-cikind],[data-cich],[data-cidur],[data-ciblock],[data-cidel],[data-ciitem],[data-look],[data-settab],[data-sessf],[data-edw],[data-edp],[data-kd],[data-kdpart],[data-kdcard],[data-rbrow],[data-rbph],[data-skf],[data-skpick],[data-skiv],[data-skw],[data-skscore],[data-rf],[data-note],[data-ncolor]");
     if (!el || !app.contains(el)) return;
     const ds = el.dataset;
 
@@ -2089,6 +2701,23 @@
       ed.dirty = true;
       return bumpEd();
     }
+    if (ds.kd) { S.ui.kdSubject = ds.kd; S.ui.kdPart = null; return render(); }
+    if (ds.kdpart) { S.ui.kdPart = ds.kdpart; return render(); }
+    if (ds.kdcard) { S.ui.drawer = { type: "panel", url: ds.kdcard, title: ds.title || "Kerndoel" }; return render(); }
+    if (ds.rbrow) return rbSave(Number(ds.rbrow), RB_CENTER[ds.rblv]);
+    if (ds.rbph) {
+      const id = Number(ds.rbph), c = S.ui.rbClosed || [];
+      S.ui.rbClosed = c.includes(id) ? c.filter(x => x !== id) : [...c, id];
+      return render();
+    }
+    if (ds.skf) { S.ui.skFilter = ds.skf; return render(); }
+    if (ds.skpick) { S.ui.ed.skill = ds.skpick; S.ui.ed.iv = undefined; S.ui.ed.dirty = true; return bumpEd(); }
+    if (ds.skiv) { S.ui.ed.iv = ds.skiv === "custom" ? null : Number(ds.skiv); S.ui.ed.error = ""; bumpEd(); if (ds.skiv === "custom") overlayEl.querySelector("#sk-custom")?.focus(); return; }
+    if (ds.skw) { S.ui.ed.weeks = Number(ds.skw); return bumpEd(); }
+    if (ds.skscore) { const ed = S.ui.ed; ed.scores[ds.skscore] = Number(ds.v); ed.dirty = true; ed.missing = (ed.missing || []).filter(x => x !== Number(ds.skscore)); return bumpEd(); }
+    if (ds.rf) return openReflEntry(Number(ds.rf));
+    if (ds.note) return openNote(Number(ds.note));
+    if (ds.ncolor) { S.ui.ed.color = ds.ncolor; S.ui.ed.dirty = true; return bumpEd(); }
     if (ds.room) { S.ui.room = ds.room; LQChat.markRead(ds.room); return render(); }
     if (ds.act && ds.act.startsWith("chat") || ds.act === "copyInvite") return chatAction(ds.act, el);
     if (ds.set) return save({ [ds.set]: ds.val });
@@ -2170,11 +2799,30 @@
       case "sessUnregister": return sessionAction("unregister", Number(ds.id));
       case "sessReflect": return openReflection(Number(ds.id));
       case "sessReflSave": return saveReflection();
+      case "kdBack": if (S.ui.kdPart) S.ui.kdPart = null; else S.ui.kdSubject = null; return render();
+      case "skAdd": return openSkillAdd();
+      case "skBackPick": S.ui.ed.skill = null; return bumpEd();
+      case "skAddSave": return saveSkillAdd();
+      case "skReq": return skillIvAction("requestCompletion", Number(ds.id), "Je coach krijgt een seintje");
+      case "skCancel": return skillIvAction("cancelIntervention", Number(ds.id), "Aanvraag ingetrokken");
+      case "skMeasure": return openSkillMeasure();
+      case "skMeasureSave": return saveSkillMeasure();
+      case "rfNew": return openReflEntry(null);
+      case "rfSave": return saveReflEntry();
+      case "rfDelete": return deleteReflEntry();
+      case "noteNew": if (S.view !== "notes" && !S.data.notes) ensure("notes"); return openNote(null);
+      case "noteSave": return saveNote();
+      case "noteDelete": return deleteNote();
+      case "chComplete": return challengeApi("completion", Number(ds.id));
+      case "chPresent": return challengeApi("presentation", Number(ds.id));
+      case "chDelete": return challengeApi("delete", Number(ds.id));
     }
   });
 
   app.addEventListener("change", e => {
     const t = e.target;
+    if (t.dataset.rbr) return rbSave(Number(t.dataset.rbr), Number(t.value));
+    if (t.id === "rb-ch") { S.ui.rbCh = Number(t.value); return render(); }
     if (t.dataset.setb) return save({ [t.dataset.setb]: t.checked });
     if (t.dataset.sets) return save({ [t.dataset.sets]: t.value });
     if (t.dataset.setr) return save({ [t.dataset.setr]: Number(t.value) });
@@ -2226,6 +2874,13 @@
     if (ed && t.dataset.ed) { ed[t.dataset.ed] = t.value; ed.dirty = true; }
     if (ed && t.dataset.edsq) { ed.subQuestions[Number(t.dataset.edsq)].text = t.value; ed.dirty = true; }
     if (ed && t.dataset.refl) { ed.answers[t.dataset.refl] = t.value; ed.dirty = true; }
+    if (ed && t.dataset.rfq) { ed.answers[t.dataset.rfq] = t.value; ed.dirty = true; }
+    if (ed && "notetext" in t.dataset) { ed.content = t.value; ed.dirty = true; }
+    if (ed && "skcustom" in t.dataset) {
+      ed.custom = t.value; ed.dirty = true;
+      const btn = overlayEl.querySelector('[data-act="skAddSave"]');
+      if (btn && !ed.saving) btn.disabled = !t.value.trim();
+    }
     if (t.id === "chq") {
       S.ui.chQuery = t.value;
       const pos = t.selectionStart;
@@ -2267,6 +2922,11 @@
     if (p.startsWith("/challenges")) return "challenges";
     if (p.startsWith("/notion")) return "notes";
     if (p.startsWith("/growth")) return "growth";
+    if (p.startsWith("/sessions") && showSessions()) return "sessions";
+    if (p.startsWith("/courses")) return "kerndoelen";
+    if (p.startsWith("/rubric-progress")) return "rubrics";
+    if (p.startsWith("/skill")) return "skills";
+    if (p.startsWith("/reflection")) return "reflection";
     if (sessionStorage.getItem("lq-view") === "chat") return "chat";
     let v = null;
     try { v = sessionStorage.getItem("lq-view"); } catch (e) {}
@@ -2388,7 +3048,7 @@
     render();
     if (!S.user) {
       fetchRoute("/student")
-        .then(root => { S.user = root.dbUser || root.user; S.uid = S.user?.userId; startChat(S.user); })
+        .then(root => { S.root = root; S.user = root.dbUser || root.user; S.uid = S.user?.userId; startChat(S.user); })
         .catch(() => {});
     } else startChat(S.user);
   }
@@ -2401,6 +3061,7 @@
     showSplash();
     try {
       const root = await fetchRoute("/student");
+      S.root = root;
       S.user = root.dbUser || root.user;
       S.uid = S.user?.userId;
       if (!S.uid) throw new AuthError();

@@ -75,8 +75,57 @@
   ].map(([fieldKey, fieldName], i) => ({ fieldKey, fieldName, fieldOrder: i + 1, isRequired: true }));
   const people = [{ userId: 1, name: user.name }, { userId: 2, name: "Bakker, Daan" }, { userId: 3, name: "Visser, Lotte" }, { userId: 4, name: "Smit, Yara" }];
 
+  // Skills, rubrics en reflectie, in het formaat van de site
+  const SK = ["Timemanagement", "Doelgericht gedrag", "Volgehouden aandacht", "Organisatie", "Emotieregulatie", "Planning/Prioritering", "Taakinitiatie", "Metacognitie", "Reactie-inhibitie", "(Werk)geheugen", "Flexibiliteit"];
+  const vis = [2, 1.5, 2.5, 3, 3, 3.5, 3.5, 4, 4, 4.5, 5];
+  const skillData = {
+    selectedUser: user, isCoachOrAdmin: false, studentSkillSummary: [], preferredGroupId: null,
+    availableInterventions: [
+      { id: 1, skillKey: "Timemanagement", label: "Ik zet een timer van 25 minuten en werk tot hij afgaat" },
+      { id: 2, skillKey: "Timemanagement", label: "Ik schrijf aan het eind van de dag op waar mijn tijd aan op ging" },
+      { id: 3, skillKey: "Doelgericht gedrag", label: "Ik schrijf mijn doel op en hang het zichtbaar op mijn werkplek" },
+      { id: 4, skillKey: "Planning/Prioritering", label: "Ik maak elke maandag een weekplanning met mijn drie belangrijkste taken" }
+    ],
+    studentInterventions: [{ id: 7, skillKey: "Volgehouden aandacht", interventionId: null, customLabel: "Telefoon in mijn tas tijdens het eerste blok", status: "active", durationWeeks: 3, startDate: iso(day(-8)), endDate: iso(day(13)), coachNote: "" }],
+    assessmentRound: SK.map((k, i) => ({ statementId: i + 1, skillKey: k, statement: ["Ik begin op tijd aan mijn werk", "Ik werk door tot mijn doel bereikt is", "Ik raak snel afgeleid", "Mijn spullen liggen op orde", "Ik blijf rustig als iets tegenzit", "Ik weet wat het belangrijkst is", "Ik stel dingen uit", "Ik denk na over hoe ik iets aanpak", "Ik reageer voordat ik nadenk", "Ik vergeet wat ik moest doen", "Ik raak van slag als dingen anders lopen"][i], isReverse: [2, 6, 8, 9, 10].includes(i) })),
+    assessmentRanking: SK.map((k, i) => ({ skillKey: k, rank: i + 1, visibility: vis[i], priority: 5 - vis[i], studentVisibility: vis[i], coachVisibility: i < 4 ? vis[i] + 0.5 : null, blindSpot: null, isAcademic: true, responseCount: 2 })),
+    assessmentTrend: Object.fromEntries(SK.map((k, i) => [k, [{ date: iso(day(-60)), visibility: Math.max(1, vis[i] - 1) }, { date: iso(day(-5)), visibility: vis[i] }]])),
+    assessmentPerFunction: 1, currentRespondentRole: "student", assessmentRoundCount: 2, assessmentStudentRoundCount: 2, assessmentCoachRoundCount: 1
+  };
+  const reflPhases = [
+    ["onderzoeken", "Onderzoeken", "Welk moment vertelt het meeste over jouw jaar?", [[1, "Waar ben jij de afgelopen periode het meest in gegroeid?", "Kies bijvoorbeeld een challenge of inspiratiesessie."], [2, "Waarom kies je juist dit moment?", null]]],
+    ["ontdekken", "Ontdekken", "Wat heb je over jezelf geleerd?", [[3, "Wat gebeurde er tijdens dit moment?", null], [4, "Waar ben je trots op?", null]]],
+    ["dromen", "Dromen", "Hoe kijk je vooruit?", [[5, "Waar wil je volgend jaar verder in groeien?", null]]],
+    ["doen", "Doen", "Jouw volgende actie", [[6, "Welke eerste stap ga je zetten?", null]]]
+  ].map(([phase, label, description, qs]) => ({ phase, label, description, questions: qs.map(([questionId, questionText, questionDescription], i) => ({ questionId, questionKey: phase + "_" + i, questionText, questionDescription, sortOrder: i, isActive: true, schoolId: 1 })) }));
+  const reflEntries = [{ entryId: 1, createdAt: iso(day(-20)) + "T09:00:00Z", updatedAt: iso(day(-20)) + "T09:00:00Z", answerCount: 4,
+    answers: [[1, "Samenwerken in de podcast challenge."], [3, "We moesten een interview helemaal opnieuw doen."], [4, "Dat we het toch op tijd af hadden."], [5, "Beter plannen."]].map(([questionId, answerText]) => ({ questionId, answerText })) }];
+  const reflData = { studentId: 1, studentName: user.name, isCoachOrAdmin: false, phases: reflPhases, intro: { title: "Mijn jaar in beeld", description: "Wat waren mijn leermomenten van het afgelopen jaar en wat zeggen die over mijn groei?", startDate: "", endDate: "" }, get entries() { return reflEntries.map(({ answers, ...e }) => e); }, selectedEntry: null, mode: "list" };
+  const rubricRows = (id, titles) => titles.map((t, i) => ({ row_id: id * 10 + i, title: t, subtitle: "", score_4: "Dit gaat helemaal vanzelf en ik help anderen.", score_3: "Dit lukt me meestal goed.", score_2: "Dit lukt soms, met hulp.", score_1: "Hier moet ik nog mee beginnen.", student_score: i === 0 ? 70 : null, coach_score: i === 0 ? 55 : null }));
+  const rubricsByPhase = {
+    1: [{ id: 1, title: "Onderwerp", fieldKey: "subject", rows: rubricRows(1, ["Nieuwsgierigheid en motivatie", "Uitdaging en eigenaarschap"]) }, { id: 2, title: "Pitch", fieldKey: "pitch", rows: rubricRows(2, ["Helder verhaal"]) }],
+    2: [{ id: 8, title: "Stappenplan", fieldKey: null, rows: rubricRows(8, ["Plannen en bijsturen"]) }],
+    3: [{ id: 13, title: "Presentatie voorbereiden", fieldKey: null, rows: rubricRows(13, ["Opbouw"]) }]
+  };
+  const KD = {
+    "dutch-language": ["Lezen, luisteren en kijken", "Schrijven", "Luisteren, spreken en gesprekken"],
+    "arithmetic-math": ["Rekentheorieen", "Rekenafspraken", "Streefvaardigheden", "Vergelijkingen"],
+    "digital-literacy": ["Digitale systemen en netwerken", "Informatie en media", "Data", "Artificiële intelligentie", "Ontwerpen en creëren", "Programmeren"],
+    "citizenship": ["Basiswaarden en rechtsstaat", "Diversiteit en samenleven", "Dialoog, conflict en oordeelsvorming"]
+  };
+  function kdHtml(path) {
+    const m = path.match(/core-objectives\/([a-z-]+)\/(?:(part-\d+)\/)?1$/);
+    if (!m) return null;
+    const [, slug, part] = m;
+    if (!part) return `<main>${(KD[slug] || []).map((t, i) => `<a href="/courses/core-objectives/${slug}/part-${i + 1}/1"><img src="/leergebied/x.webp"><div><p>Deel ${i + 1}</p> <h2>${t}</h2> <p>${3 + i} kaarten · kerndoel ${i + 2}A</p></div></a>`).join("")}</main>`;
+    if (part !== "part-1") return "<main><p>Dit onderdeel is nog in ontwikkeling</p></main>";
+    return `<main>${["Hoofdgedachte en deelonderwerpen", "Tekststructuur en signaalwoorden", "Tekstsoorten"].map((t, i) => `<a href="/courses/core-objectives/${slug}/part-1/1-${i + 1}/1"><div>1.${i + 1}</div> <div><div><h2>${t}</h2> <span>Level 1</span></div> <p>Ik kan ${t.toLowerCase()} herkennen en in eigen woorden uitleggen.</p></div></a>`).join("")}</main>`;
+  }
+  let noteId = 10;
+  const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "Content-Type": "application/json" } });
+
   const routes = {
-    "/student": { dbUser: user },
+    "/student": { dbUser: user, reflectionVisible: true },
     "/checkin/1": { checkIns, challenges, checkInSettings, challengeOwners: people, plannedMinutesByChallenge: { 1: 360, 2: 480, 3: 270, 4: 90 }, worlds, registeredSessions: [{ sessionId: 1, title: "Politieke partijen", sessionDate: wk(2), sessionTime: "11:00:00" }] },
     "/challenges/1": { challenges, openChallengesCount: 4, maxOpenChallenges: 5, collaboratorUsers: people, worlds },
     "/growth/1": {
@@ -95,7 +144,15 @@
         favorite: { worldId: 1, shortName: "Wetenschappelijk", name: "Wetenschappelijke wereld" }
       }
     },
-    "/notion/1": { notes: [] },
+    "/notion/1": { student: user, notes: [
+      { noteId: 1, userId: 1, content: "Een vogelhuisje bouwen met sensoren die tellen hoe vaak er vogels komen.", color: "yellow", posX: 10, posY: 10, createdAt: iso(day(-6)) + "T09:00:00Z", updatedAt: iso(day(-6)) + "T09:00:00Z" },
+      { noteId: 2, userId: 1, content: "Podcast deel 2: de oude fabriek.", color: "blue", posX: 40, posY: 20, createdAt: iso(day(-2)) + "T09:00:00Z", updatedAt: iso(day(-2)) + "T09:00:00Z" }
+    ] },
+    "/rubric-progress/1": { studentId: 1, studentName: user.name, isCoachOrAdmin: false, phases: [], initialChallengeId: null,
+      challenges: challenges.filter(c => !c.endChallengeDate).map(c => ({ challengeId: c.challengeId, title: c.title })) },
+    "/skill/1": skillData,
+    "/skill/1/assessment": { assessmentRound: skillData.assessmentRound },
+    "/reflection/1": reflData,
     "/sessions/1": {
       sessions: [
         { sessionId: 1, title: "Politieke partijen", description: "Nederland heeft veel politieke partijen. Waar staan ze voor en hoe kies je?", imageUrl: null, sessionDate: wk(2), sessionTime: "11:00:00", organizers: [{ name: "Mevrouw De Vries" }], maxParticipants: 15, bringItems: "Pen, schrift en laptop", registrationCount: 14, isRegistered: true, canRegister: false, canUnregister: false, isPast: false, canReflect: false, reflectionAnswers: null },
@@ -130,6 +187,52 @@
   window.fetch = async (url, opt) => {
     const u = new URL(url, location.href);
     const act = u.search.match(/^\?\/(\w+)/);
+    const body = opt?.body && typeof opt.body === "string" ? JSON.parse(opt.body) : null;
+    const log = () => { window.__api = [...(window.__api || []), { path: u.pathname + u.search, method: opt?.method || "GET", body }]; };
+    if (u.pathname.startsWith("/api/")) {
+      log();
+      if (u.pathname === "/api/rubrics") return json(rubricsByPhase[u.searchParams.get("phase")] || []);
+      if (u.pathname === "/api/rubric-assessments") {
+        for (const p of Object.values(rubricsByPhase)) for (const r of p) for (const row of r.rows) if (row.row_id === body.rubric_row_id) row.student_score = body.student_score;
+        return json({ success: true });
+      }
+      const notes = routes["/notion/1"].notes;
+      if (u.pathname === "/api/sticky-notes/create") { notes.push({ noteId: ++noteId, userId: 1, content: body.content, color: body.color, posX: body.posX, posY: body.posY, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); return json({ success: true }); }
+      if (u.pathname === "/api/sticky-notes/update") { Object.assign(notes.find(n => n.noteId === body.noteId), body.content != null ? { content: body.content } : {}, body.color ? { color: body.color } : {}); return json({ success: true }); }
+      if (u.pathname === "/api/challenges/delete") { challenges.splice(challenges.findIndex(c => c.challengeId === body.challengeId), 1); return json({ success: true }); }
+      if (u.pathname === "/api/challenges/request-completion") return json({ success: true });
+      if (u.pathname === "/api/challenges/request-presentation") return json({ error: "Rond eerst je evaluatie af." }, 400);
+      return json({ success: true });
+    }
+    if (act && u.pathname.includes("/reflection/")) {
+      window.__posts = [...(window.__posts || []), { path: u.pathname + u.search, action: act[1], fields: Object.fromEntries(opt.body) }];
+      const id = Number(u.searchParams.get("entry"));
+      if (act[1] === "create") reflEntries.push({ entryId: reflEntries.length + 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), answers: JSON.parse(opt.body.get("answers")), get answerCount() { return this.answers.filter(a => a.answerText).length; } });
+      if (act[1] === "update") Object.assign(reflEntries.find(e => e.entryId === id), { answers: JSON.parse(opt.body.get("answers")), answerCount: JSON.parse(opt.body.get("answers")).filter(a => a.answerText).length });
+      if (act[1] === "delete") reflEntries.splice(reflEntries.findIndex(e => e.entryId === id), 1);
+      return new Response(JSON.stringify({ type: act[1] === "create" ? "redirect" : "success", status: 303, location: "/reflection/1?entry=9" }));
+    }
+    if (act && u.pathname.includes("/notion/")) {
+      window.__posts = [...(window.__posts || []), { path: u.pathname, action: act[1], fields: Object.fromEntries(opt.body) }];
+      const notes = routes["/notion/1"].notes;
+      notes.splice(notes.findIndex(n => n.noteId === Number(opt.body.get("noteId"))), 1);
+      return new Response(JSON.stringify({ type: "success", status: 200, data: "[{}]" }));
+    }
+    if (act && u.pathname.includes("/skill/")) {
+      window.__posts = [...(window.__posts || []), { path: u.pathname, action: act[1], fields: Object.fromEntries(opt.body) }];
+      if (act[1] === "chooseIntervention") skillData.studentInterventions.push({ id: 20 + skillData.studentInterventions.length, skillKey: opt.body.get("skillKey"), interventionId: Number(opt.body.get("interventionId")) || null, customLabel: opt.body.get("customLabel") || null, status: "pending_coach", durationWeeks: Number(opt.body.get("durationWeeks")) });
+      if (act[1] === "requestCompletion") skillData.studentInterventions.find(x => x.id === Number(opt.body.get("id"))).status = "completing";
+      if (act[1] === "cancelIntervention") skillData.studentInterventions.splice(skillData.studentInterventions.findIndex(x => x.id === Number(opt.body.get("id"))), 1);
+      return new Response(JSON.stringify({ type: "success", status: 200, data: "[{}]" }));
+    }
+    if (u.pathname.includes("/core-objectives/")) {
+      const h = kdHtml(u.pathname.replace(/^.*(\/courses\/)/, "$1"));
+      return new Response(h || "", { status: h ? 200 : 404 });
+    }
+    if (u.pathname.endsWith("/reflection/1/__data.json") && u.searchParams.get("entry")) {
+      const e = reflEntries.find(x => x.entryId === Number(u.searchParams.get("entry")));
+      return new Response(JSON.stringify({ type: "data", nodes: [{ type: "data", data: enc({ dbUser: user }) }, { type: "data", data: enc({ ...reflData, entries: reflData.entries, selectedEntry: e, mode: "view" }) }] }));
+    }
     if (act) {
       window.__posts = [...(window.__posts || []), { path: u.pathname, action: act[1], fields: Object.fromEntries(opt.body) }];
       actions[act[1]]?.(opt.body);
