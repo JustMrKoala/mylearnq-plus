@@ -59,6 +59,8 @@
     pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+    bot: '<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9.5 15.5h5"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
@@ -296,7 +298,7 @@
   /* ---------- Eigen afbeelding en eigen CSS ---------- */
 
   // Te groot voor de sync opslag, dus deze staan in de lokale opslag van de extensie
-  const local = { bgImage: "", customCss: "", classicCss: "" };
+  const local = { bgImage: "", customCss: "", classicCss: "", aiKeys: {} };
   const customStyle = document.createElement("style");
   shadow.append(customStyle);
 
@@ -360,7 +362,8 @@
     { id: "rubrics", label: "Rubrics", icon: "grid" },
     { id: "skills", label: "Skills", icon: "gauge" },
     { id: "reflection", label: "Reflectie", icon: "talk" },
-    { id: "chat", label: "Chat", icon: "chat", group: "Samen" }
+    { id: "chat", label: "Chat", icon: "chat", group: "Samen" },
+    { id: "assistant", label: "Assistent", icon: "bot" }
   ];
 
   const TITLES = {
@@ -375,9 +378,10 @@
     rubrics: () => ["Rubrics", "Kijk per challenge waar je staat"],
     skills: () => ["Skills", "Bekijk je skills en werk eraan"],
     reflection: () => [S.data.reflection?.intro?.title || "Reflectie", "Reflecteer op je leerervaringen"],
-    chat: () => ["Chat", "Praat veilig met je klasgenoten"]
+    chat: () => ["Chat", "Praat veilig met je klasgenoten"],
+    assistant: () => ["Assistent", "Experimenteel: vraag alles over je challenges, planning en skills"]
   };
-  const navOn = n => (n.id !== "sessions" || showSessions()) && (n.id !== "reflection" || showReflection());
+  const navOn = n => (n.id !== "sessions" || showSessions()) && (n.id !== "reflection" || showReflection()) && (n.id !== "assistant" || S.settings.aiEnabled);
 
   let lastShell = "";
   let lastOverlay = null;
@@ -392,7 +396,8 @@
 
     if (S.view === "sessions" && !showSessions()) S.view = "dashboard";
     if (S.view === "reflection" && !showReflection()) S.view = "dashboard";
-    const shellKey = [S.view, showSessions(), showReflection(), S.settings.layout, S.settings.sidebarCompact, activeCount, S.user?.name, S.ui.room].join("|");
+    if (S.view === "assistant" && !S.settings.aiEnabled) S.view = "dashboard";
+    const shellKey = [S.view, showSessions(), showReflection(), S.settings.aiEnabled, S.settings.layout, S.settings.sidebarCompact, activeCount, S.user?.name, S.ui.room].join("|");
     const side = `
       <aside class="side">
         <div class="brand"><img class="logo-img" src="${LOGO}" alt=""><span>MyLearnQ<b>+</b></span></div>
@@ -422,7 +427,7 @@
     const nearBottom = !msgsEl || msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80;
     const msgsTop = msgsEl ? msgsEl.scrollTop : 0;
 
-    shellEl.innerHTML = `${side}<div class="main">${top}<div class="scroll ${S.view === "chat" ? "fill" : ""}"><div class="view">${viewHtml()}</div></div></div>`;
+    shellEl.innerHTML = `${side}<div class="main">${top}<div class="scroll ${S.view === "chat" || S.view === "assistant" ? "fill" : ""}"><div class="view">${viewHtml()}</div></div></div>`;
     // Zelfde weergave: scrollpositie bewaren en de intro animaties niet opnieuw afspelen
     shellEl.classList.toggle("still", same);
     if (same) shellEl.querySelector(".scroll").scrollTop = scrollTop;
@@ -466,7 +471,7 @@
     if (dr.type === "ci") return "ci:" + dr.date + ":" + !!S.data.checkin;
     if (dr.type === "ciForm") return "ciForm:" + S.ui.form?.v + ":" + !!S.data.checkin;
     if (ED_DRAWERS.includes(dr.type)) return dr.type + ":" + S.ui.ed?.v;
-    if (dr.type === "settings") return ["settings", S.panelOnly, S.ui.setTab, JSON.stringify(S.settings), local.bgImage.length, local.customCss.length, local.classicCss.length].join(":");
+    if (dr.type === "settings") return ["settings", S.panelOnly, S.ui.setTab, JSON.stringify(S.settings), Object.entries(local.aiKeys).map(([k, v]) => k + v.slice(-4)).join(","), local.bgImage.length, local.customCss.length, local.classicCss.length].join(":");
     if (dr.type === "panel") return "panel:" + (dr.url || dr.route);
     if (dr.type === "chatInfo") return "chatInfo:" + dr.id + ":" + LQChat.messages(dr.id).length;
     if (dr.type === "chatJoin") return "chatJoin:" + (dr.error || "");
@@ -507,6 +512,7 @@
         case "skills": return skillsView();
         case "reflection": return reflectionView();
         case "chat": return chatView();
+        case "assistant": return assistantView();
         default: return dashboardView();
       }
     } catch (e) {
@@ -2226,6 +2232,169 @@
     }
   }
 
+  /* ---------- AI-assistent (experimenteel) ---------- */
+
+  const AI_SUGGEST = ["Wat moet ik vandaag doen?", "Hoe staan mijn challenges ervoor?", "Aan welke skill kan ik het best werken?", "Overhoor me over mijn challenge"];
+
+  const aiCfg = () => LQAssist.config(S.settings, local.aiKeys);
+  function aiState() {
+    if (!S.ai) {
+      let msgs = [];
+      try { msgs = JSON.parse(sessionStorage.getItem("lq-ai") || "[]"); } catch (e) {}
+      S.ai = { msgs: Array.isArray(msgs) ? msgs : [], busy: false, step: "", error: null, origin: null };
+    }
+    return S.ai;
+  }
+  function aiKeep() {
+    try { sessionStorage.setItem("lq-ai", JSON.stringify(S.ai.msgs.slice(-40))); } catch (e) {}
+  }
+
+  // Een beetje opmaak: vet, code, kopjes en lijstjes. Alles wordt eerst ge-escaped.
+  function mdLite(text) {
+    const inline = t => t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+    let out = "", list = null;
+    const close = () => { if (list) { out += `</${list}>`; list = null; } };
+    for (const line of esc(text).split("\n")) {
+      const m = line.match(/^\s*(?:([-*•])|(\d+)[.)])\s+(.*)$/);
+      if (m) {
+        const kind = m[1] ? "ul" : "ol";
+        if (list !== kind) { close(); out += `<${kind}>`; list = kind; }
+        out += `<li>${inline(m[3])}</li>`;
+        continue;
+      }
+      close();
+      if (!line.trim()) continue;
+      const h = line.match(/^#{1,4}\s+(.*)$/);
+      out += h ? `<p><b>${inline(h[1])}</b></p>` : `<p>${inline(line)}</p>`;
+    }
+    close();
+    return out;
+  }
+
+  function assistantView() {
+    const ai = aiState();
+    const cfg = aiCfg();
+    const need = LQAssist.missing(cfg);
+    if (need) {
+      return `<div class="card ai-setup">
+        <div class="big">${icon("bot", 28)}</div>
+        <h2>AI-assistent instellen</h2>
+        <p class="muted">${esc(need)} Dat doe je bij Instellingen, onder AI.</p>
+        <button class="btn primary" data-act="aiSetup">${icon("sliders", 15)}Naar de instellingen</button>
+      </div>`;
+    }
+    const items = ai.msgs.map(m => m.role === "user"
+      ? `<div class="msg mine"><div class="bubble">${esc(m.text)}</div></div>`
+      : `<div class="msg ai"><div class="bubble md">${mdLite(m.text)}</div>${m.used?.length ? `<div class="time">Bekeken: ${esc([...new Set(m.used)].map(n => LQAssist.TOOL_LABELS[n] || n).join(", "))}</div>` : ""}</div>`).join("");
+    const empty = `<div class="ai-empty">
+        <div class="big">${icon("bot", 26)}</div>
+        <h2>Vraag het je assistent</h2>
+        <p class="muted">De assistent kan je challenges, check-ins, skills, rubrics, reflecties en ideeën lezen. Hij verandert niets.</p>
+        <div class="ai-chips">${AI_SUGGEST.map(q => `<button class="btn sm" data-aiq="${esc(q)}">${esc(q)}</button>`).join("")}</div>
+      </div>`;
+    const busy = ai.busy ? `<div class="msg ai"><div class="bubble typing"><span class="spin sm"></span>${esc(ai.step ? "Kijkt naar " + ai.step + "..." : "Denkt na...")}</div></div>` : "";
+    const err = ai.error ? `<div class="ai-err">${icon("alert", 15)}<span>${esc(ai.error)}</span>${ai.origin ? `<button class="btn sm" data-act="aiGrant">Toegang geven</button>` : ""}</div>` : "";
+    return `<div class="card chat ai-chat">
+      <div class="chat-head">
+        <div><h3>${icon("bot", 16)} Assistent <span class="tag">Experimenteel</span></h3>
+          <div class="sub">${esc(cfg.provider.name)} · ${esc(cfg.model)}</div></div>
+        <div class="actions">${ai.msgs.length ? `<button class="btn sm ghost" data-act="aiClear" ${ai.busy ? "disabled" : ""}>Nieuw gesprek</button>` : ""}</div>
+      </div>
+      <div class="msgs">${items || (ai.busy ? "" : empty)}${busy}${err}</div>
+      <div class="composer">
+        <textarea id="ai-composer" rows="1" maxlength="4000" placeholder="Stel een vraag over je MyLearnQ"></textarea>
+        <button class="btn primary" data-act="aiSend" ${ai.busy ? "disabled" : ""}>${icon("send", 15)}Stuur</button>
+      </div>
+    </div>`;
+  }
+
+  async function aiSend(text) {
+    const ai = aiState();
+    const ta = shellEl.querySelector("#ai-composer");
+    const q = String(text ?? ta?.value ?? "").trim();
+    if (!q || ai.busy) return;
+    if (ta) ta.value = "";
+    ai.msgs.push({ role: "user", text: q });
+    ai.busy = true; ai.step = ""; ai.error = null; ai.origin = null;
+    render();
+    const ctx = {
+      uid: S.uid, user: S.user,
+      route: p => fetchRoute(p),
+      json: url => apiJson(url, "GET"),
+      postJson: (url, body) => apiJson(url, "POST", body)
+    };
+    try {
+      const r = await LQAssist.ask({ cfg: aiCfg(), history: ai.msgs, ctx, onStep: label => { ai.step = label; if (S.view === "assistant") render(); } });
+      ai.msgs.push({ role: "assistant", text: r.text, used: r.used });
+    } catch (e) {
+      // De vraag blijft staan zodat je hem opnieuw kunt sturen
+      ai.msgs.pop();
+      const t = shellEl.querySelector("#ai-composer");
+      if (t && !t.value) t.value = q;
+      ai.error = e.message || String(e);
+      ai.origin = e.network ? e.origin : null;
+    } finally {
+      ai.busy = false; ai.step = "";
+      aiKeep();
+      render();
+      shellEl.querySelector("#ai-composer")?.focus();
+    }
+  }
+
+  function aiAction(act) {
+    const ai = aiState();
+    switch (act) {
+      case "aiSend": return aiSend();
+      case "aiClear": ai.msgs = []; ai.error = null; aiKeep(); return render();
+      case "aiSetup": S.ui.setTab = "ai"; S.ui.drawer = { type: "settings" }; return render();
+      case "aiGrant": if (ai.origin) LQAssist.grant(ai.origin); return;
+      case "aiKeySave": {
+        const inp = overlayEl.querySelector("#ai-key");
+        const key = inp?.value.trim();
+        if (!key) return;
+        inp.value = "";
+        local.aiKeys = { ...local.aiKeys, [aiCfg().provider.id]: key };
+        chrome.storage.local.set({ lqAiKeys: local.aiKeys });
+        toast("Sleutel opgeslagen op deze computer");
+        return render();
+      }
+      case "aiKeyClear": {
+        const { [aiCfg().provider.id]: _, ...rest } = local.aiKeys;
+        local.aiKeys = rest;
+        chrome.storage.local.set({ lqAiKeys: rest });
+        toast("Sleutel verwijderd");
+        return render();
+      }
+    }
+  }
+
+  function aiSettings(s, sw, sel) {
+    const cfg = aiCfg();
+    const p = cfg.provider;
+    const key = local.aiKeys[p.id];
+    // De sleutel zelf zetten we nooit terug in de pagina, alleen de laatste vier tekens
+    const keyRow = p.noKey ? `<p class="muted hint">Voor ${esc(p.name)} heb je geen sleutel nodig. Zorg dat het programma draait.</p>` : `
+      <label class="row"><span>API sleutel${p.optionalKey ? " (als je adres er een vraagt)" : ""}</span></label>
+      ${key ? `<div class="ai-key-ok">${icon("lock", 13)}<span>Opgeslagen, eindigt op <code>${esc(key.slice(-4))}</code></span><button class="btn sm ghost" data-act="aiKeyClear">Verwijderen</button></div>` : ""}
+      <div style="display:flex;gap:8px"><div class="field" style="flex:1;margin:0"><input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="${key ? "Andere sleutel plakken" : "Plak je sleutel"}"></div><button class="btn" data-act="aiKeySave">Opslaan</button></div>
+      ${p.keys ? `<a class="muted hint" href="${esc(p.keys)}" target="_blank" rel="noopener">Sleutel maken bij ${esc(p.name)} ${icon("external", 12)}</a>` : ""}`;
+    return `
+      <div class="set"><h3>AI-assistent <span class="tag">Experimenteel</span></h3>
+        <p class="muted hint">Een chat die vragen beantwoordt over je challenges, check-ins, skills, rubrics en reflecties. Hij kan alleen lezen. Je gebruikt je eigen AI provider en sleutel.</p>
+        ${sw("aiEnabled", "Assistent tonen in het menu")}
+      </div>
+      <div class="set"><h3>Provider</h3>
+        ${sel("aiProvider", "AI provider", LQAssist.PROVIDERS.map(x => [x.id, x.name]))}
+        <label class="row"><span>Model</span><input class="mini-in wide" data-sett="aiModel" value="${esc(s.aiModel)}" placeholder="${esc(p.model || "naam van het model")}" spellcheck="false" ${p.models ? `list="ai-models"` : ""}></label>
+        ${p.models ? `<datalist id="ai-models">${p.models.map(m => `<option value="${esc(m)}">`).join("")}</datalist>` : ""}
+        <label class="row"><span>Adres</span><input class="mini-in wide" data-sett="aiBase" value="${esc(s.aiBase)}" placeholder="${esc(p.base || "https://.../v1")}" spellcheck="false"></label>
+        ${keyRow}
+      </div>
+      <div class="set"><h3>Privacy</h3>
+        <p class="muted hint">Als je een vraag stelt, gaan je vraag en de gegevens die de assistent erbij ophaalt naar ${esc(p.name)}. Je sleutel blijft op deze computer en wordt niet gesynchroniseerd. Gebruik de assistent niet voor dingen die je niet met die provider wilt delen.</p>
+      </div>`;
+  }
+
   function errorCard(msg) {
     return `<div class="card"><div class="empty"><div class="big">${icon("x", 24)}</div>Kon gegevens niet laden (${esc(msg)}).<button class="btn" data-act="refresh">${icon("refresh", 16)}Opnieuw proberen</button></div></div>`;
   }
@@ -2511,7 +2680,7 @@
 
   const SET_TABS = [
     ["looks", "Looks"], ["colors", "Kleuren"], ["background", "Achtergrond"], ["shape", "Vorm"],
-    ["layout", "Indeling"], ["dashboard", "Dashboard"], ["advanced", "Geavanceerd"]
+    ["layout", "Indeling"], ["dashboard", "Dashboard"], ["ai", "AI"], ["advanced", "Geavanceerd"]
   ];
   const SET_TABS_CLASSIC = [
     ["looks", "Looks"], ["colors", "Kleuren"], ["background", "Achtergrond"], ["shape", "Vorm"],
@@ -2628,6 +2797,7 @@
           ${sw("hideFooter", "Voettekst onderaan verbergen")}
           ${sw("cleanIcons", "Nette iconen in plaats van de plaatjes van MyLearnQ")}
         </div>`,
+      ai: () => aiSettings(s, sw, sel),
       advanced: () => {
         const css = S.panelOnly ? local.classicCss : local.customCss;
         const hint = S.panelOnly
@@ -2679,7 +2849,7 @@
   }
 
   app.addEventListener("click", e => {
-    const el = e.target.closest("[data-nav],[data-act],[data-panel],[data-ch],[data-ci],[data-chf],[data-set],[data-wmove],[data-room],[data-ciform],[data-cikind],[data-cich],[data-cidur],[data-ciblock],[data-cidel],[data-ciitem],[data-look],[data-settab],[data-sessf],[data-edw],[data-edp],[data-kd],[data-kdpart],[data-kdcard],[data-rbrow],[data-rbph],[data-skf],[data-skpick],[data-skiv],[data-skw],[data-skscore],[data-rf],[data-note],[data-ncolor]");
+    const el = e.target.closest("[data-nav],[data-act],[data-panel],[data-ch],[data-ci],[data-chf],[data-set],[data-wmove],[data-room],[data-ciform],[data-cikind],[data-cich],[data-cidur],[data-ciblock],[data-cidel],[data-ciitem],[data-look],[data-settab],[data-sessf],[data-edw],[data-edp],[data-kd],[data-kdpart],[data-kdcard],[data-rbrow],[data-rbph],[data-skf],[data-skpick],[data-skiv],[data-skw],[data-skscore],[data-rf],[data-note],[data-ncolor],[data-aiq]");
     if (!el || !app.contains(el)) return;
     const ds = el.dataset;
 
@@ -2720,6 +2890,8 @@
     if (ds.ncolor) { S.ui.ed.color = ds.ncolor; S.ui.ed.dirty = true; return bumpEd(); }
     if (ds.room) { S.ui.room = ds.room; LQChat.markRead(ds.room); return render(); }
     if (ds.act && ds.act.startsWith("chat") || ds.act === "copyInvite") return chatAction(ds.act, el);
+    if (ds.aiq) return aiSend(ds.aiq);
+    if (ds.act && ds.act.startsWith("ai")) return aiAction(ds.act);
     if (ds.set) return save({ [ds.set]: ds.val });
     if (ds.settab) { S.ui.setTab = ds.settab; return render(); }
     if (ds.look) { save({ ...LQ_LOOKS[Number(ds.look)].set }); return toast("Look " + LQ_LOOKS[Number(ds.look)].name + " toegepast"); }
@@ -2824,6 +2996,7 @@
     if (t.dataset.rbr) return rbSave(Number(t.dataset.rbr), Number(t.value));
     if (t.id === "rb-ch") { S.ui.rbCh = Number(t.value); return render(); }
     if (t.dataset.setb) return save({ [t.dataset.setb]: t.checked });
+    if (t.dataset.sets === "aiProvider") return save({ aiProvider: t.value, aiModel: "", aiBase: "" });
     if (t.dataset.sets) return save({ [t.dataset.sets]: t.value });
     if (t.dataset.setr) return save({ [t.dataset.setr]: Number(t.value) });
     if (t.dataset.setc) return save({ [t.dataset.setc]: t.value });
@@ -2906,11 +3079,13 @@
   app.addEventListener("keydown", e => {
     const t = e.target;
     if (t.id === "composer" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendComposer(); }
+    if (t.id === "ai-composer" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); aiSend(); }
+    if (t.id === "ai-key" && e.key === "Enter") aiAction("aiKeySave");
     if (t.id === "join-code" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); chatAction("chatDoJoin"); }
     if (t.id === "room-label" && e.key === "Enter") chatAction("chatCreate");
   });
   app.addEventListener("input", e => {
-    if (e.target.id === "composer") { e.target.style.height = "auto"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; }
+    if (e.target.id === "composer" || e.target.id === "ai-composer") { e.target.style.height = "auto"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; }
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => S.settings.theme === "site" && render());
 
@@ -3076,7 +3251,8 @@
 
   chrome.storage.sync.get(LQ_DEFAULTS, stored => {
     S.settings = { ...LQ_DEFAULTS, ...stored };
-    chrome.storage.local.get({ lqBgImage: "", lqCustomCss: "", lqClassicCss: "" }, l => {
+    chrome.storage.local.get({ lqBgImage: "", lqCustomCss: "", lqClassicCss: "", lqAiKeys: {} }, l => {
+      local.aiKeys = l.lqAiKeys || {};
       local.bgImage = l.lqBgImage || "";
       local.customCss = l.lqCustomCss || "";
       local.classicCss = l.lqClassicCss || "";

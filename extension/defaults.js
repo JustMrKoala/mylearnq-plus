@@ -39,7 +39,11 @@ const LQ_DEFAULTS = {
   bgBlur: 8,            // achtergrondafbeelding: vervagen in px
   bgDim: 55,            // achtergrondafbeelding: verduisteren in procenten
   nickname: "",         // naam in de begroeting, leeg is je voornaam
-  hideFooter: false     // klassieke weergave: de voettekst van de site verbergen
+  hideFooter: false,    // klassieke weergave: de voettekst van de site verbergen
+  aiEnabled: false,     // AI-assistent (experimenteel) in het menu
+  aiProvider: "anthropic",
+  aiModel: "",          // leeg is het standaardmodel van de provider
+  aiBase: ""            // leeg is het standaardadres van de provider
 };
 
 // Kant-en-klare looks: elke look zet een groep instellingen tegelijk

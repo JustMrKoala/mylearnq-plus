@@ -68,6 +68,8 @@ node bin/cli.js checkins --json
 
 Commando's: `me`, `challenges`, `checkins`, `growth`, `notes`, `sessions`, `rubrics`, `skills`, `reflections`. Voeg `--json` toe voor ruwe JSON.
 
+Zie [MCP server](#mcp-server-voor-ai-apps) als je een AI app met je gegevens wilt laten werken.
+
 ## API
 
 ### `new MyLearnQ(options?)`
@@ -97,6 +99,7 @@ Alle methodes zijn `async`. Laat je `userId` weg, dan wordt je eigen account geb
 | `reflections(userId?, entryId?)` | `intro`, `phases` met de vragen, `entries`, en met `entryId` ook `selectedEntry` met de antwoorden. `visible` is false als je school reflectie uitzet |
 | `route(path)` | Ruwe, gedecodeerde gegevens van elke pagina, bijvoorbeeld `route("/challenges/123")` of `route("/reflection/123?entry=4")` |
 | `json(path)` | JSON van de eigen API van de site, bijvoorbeeld `json("/api/rubrics?phase=1&challengeId=5&userId=123")` |
+| `checkAnswer({ question, correctAnswer, studentAnswer, subject? })` | Laat de nakijk AI van MyLearnQ een antwoord beoordelen: `isCorrect`, `feedback` en `formGuidance`. Er wordt niets opgeslagen |
 
 Elk resultaat heeft ook `raw` met alle gegevens van de pagina, voor velden die hier nog niet netjes zijn uitgewerkt.
 
@@ -106,6 +109,7 @@ Elk resultaat heeft ook `raw` met alle gegevens van de pagina, voor velden die h
 - `challengePhase(challenge)`: geeft `{ key, label, startedOn, progress }`.
 - `rubricLevel(score)`: zet een rubricscore van 0 tot 100 om naar niveau 1 tot 4, zoals de kolommen op de site.
 - `SKILLS`: de elf skills met `key`, `color`, eenvoudige `label` en `question`.
+- `CHECK_SUBJECTS`: de vakken van de nakijk AI (`dutch-language`, `arithmetic-math`, `digital-literacy`, `citizenship`).
 
 De kerndoelen zitten er niet in. Dat is vaste lesstof die de site als gewone pagina's toont, zonder `__data.json`.
 
@@ -115,6 +119,45 @@ De kerndoelen zitten er niet in. Dat is vaste lesstof die de site als gewone pag
 - `MyLearnQError`: andere fout, met `status`.
 
 TypeScript types staan in [`src/index.d.ts`](src/index.d.ts).
+
+## MCP server (voor AI apps)
+
+Met de MCP server kan een AI app vragen beantwoorden over je MyLearnQ, zoals "welke challenges lopen nog?" of "aan welke skill kan ik het best werken?". De AI kiest zelf welke gegevens hij ophaalt. Alles is alleen lezen.
+
+Voorbeeld voor Claude Desktop (`claude_desktop_config.json`), Cursor of een andere app die MCP over stdio ondersteunt:
+
+```json
+{
+  "mcpServers": {
+    "mylearnq": {
+      "command": "node",
+      "args": ["C:/pad/naar/mylearnq-plus/api/bin/mcp.js"],
+      "env": { "MYLEARNQ_COOKIE": "sb-...=...; sb-...=..." }
+    }
+  }
+}
+```
+
+In Claude Code: `claude mcp add mylearnq -e MYLEARNQ_COOKIE="..." -- node api/bin/mcp.js`.
+
+Gereedschappen: `get_profile`, `list_challenges`, `get_challenge`, `list_checkins`, `get_skills`, `get_rubrics`, `get_reflections`, `list_notes`, `get_growth`, `list_sessions` en `check_answer`.
+
+Wil je ze in je eigen agent gebruiken, dan haal je ze uit `mylearnq-api/tools`:
+
+```js
+import { MyLearnQ } from "mylearnq-api";
+import { createTools, runTool } from "mylearnq-api/tools";
+
+const tools = createTools(new MyLearnQ({ cookie }));
+// tools[i].name, .description en .inputSchema geef je aan je model
+const { text } = await runTool(tools, "list_challenges", { status: "active" });
+```
+
+### Over de nakijk AI van MyLearnQ
+
+Leerlingen mogen van de AI van MyLearnQ alleen het nakijken (`check-answer`) en de uitleg bij kerndoelkaarten gebruiken. Alles voor coaches (feedback schrijven, leervragen verbeteren, bronnen voorstellen) geeft 403.
+
+Het nakijken werkt ook buiten de kerndoelen, op elk onderwerp. Maar het geeft alleen goed of fout met een hint, nooit het antwoord zelf, en je moet het goede antwoord meesturen. Het is dus geen chatbot. In een agent is het vooral handig om een leerling te overhoren met de feedback van MyLearnQ zelf.
 
 ## Stabiliteit
 

@@ -3,7 +3,7 @@
   "default_locale": "nl",
   "name": "__MSG_extName__",
   "short_name": "MyLearnQ+",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "__MSG_extDesc__",
   "homepage_url": "https://github.com/JustMrKoala/mylearnq-plus",
   "permissions": [
@@ -13,6 +13,14 @@
     "https://app.mylearnq.com/*",
     "https://ntfy.sh/*"
   ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_title": "MyLearnQ+",
     "default_popup": "popup.html",
@@ -37,6 +45,7 @@
         "pictos.js",
         "classic.js",
         "chat.js",
+        "assistant.js",
         "app.js"
       ],
       "css": [

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <title>MyLearnQ+ toegang geven</title>
+  <style>
+    body { font: 15px/1.5 "Segoe UI", system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: #f4f4f5; color: #18181b; }
+    main { max-width: 440px; background: #fff; border: 1px solid #e4e4e7; border-radius: 14px; padding: 28px; }
+    h1 { font-size: 19px; margin: 0 0 8px; }
+    code { background: #f4f4f5; padding: 2px 6px; border-radius: 6px; }
+    button { font: inherit; font-weight: 600; background: #3f7f6e; color: #fff; border: 0; border-radius: 9px; padding: 10px 16px; cursor: pointer; margin-top: 12px; }
+    p.muted { color: #71717a; font-size: 13px; }
+    #status { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Toegang voor de AI-assistent</h1>
+    <p>De AI-assistent wil verzoeken sturen naar <code id="origin"></code>. Sommige providers staan dat alleen toe als de extensie daar toegang toe heeft.</p>
+    <p class="muted">De extensie gebruikt deze toegang alleen voor de assistent. Je kunt hem altijd weer intrekken bij de details van de extensie.</p>
+    <button id="go">Toegang geven</button>
+    <p id="status"></p>
+  </main>
+  <script src="grant.js"></script>
+</body>
+</html>

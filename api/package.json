@@ -1,7 +1,7 @@
 {
   "name": "mylearnq-api",
-  "version": "0.2.0",
-  "description": "Onofficiële, alleen lezende JavaScript client voor MyLearnQ (check-ins, challenges, groei, ideeën, rubrics, skills, reflecties)",
+  "version": "0.3.0",
+  "description": "Onofficiële, alleen lezende JavaScript client en MCP server voor MyLearnQ (check-ins, challenges, groei, ideeën, rubrics, skills, reflecties)",
   "type": "module",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
@@ -9,10 +9,15 @@
     ".": {
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
+    },
+    "./tools": {
+      "types": "./src/tools.d.ts",
+      "default": "./src/tools.js"
     }
   },
   "bin": {
-    "mylearnq": "./bin/cli.js"
+    "mylearnq": "./bin/cli.js",
+    "mylearnq-mcp": "./bin/mcp.js"
   },
   "files": [
     "src",
@@ -30,7 +35,10 @@
     "sveltekit",
     "api",
     "client",
-    "school"
+    "school",
+    "mcp",
+    "ai",
+    "agent"
   ],
   "repository": {
     "type": "git",

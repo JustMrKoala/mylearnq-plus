@@ -315,6 +315,12 @@ export declare class MyLearnQ {
     raw: Record<string, unknown>;
   }>;
   sessions(userId?: number): Promise<{ sessions: Session[]; reflectionQuestions: unknown[]; raw: Record<string, unknown> }>;
+  /** Laat de nakijk AI van MyLearnQ een antwoord beoordelen. Er wordt niets opgeslagen. Geeft alleen hints, nooit het goede antwoord. */
+  checkAnswer(args: { subject?: CheckSubject; question: string; correctAnswer: string; studentAnswer: string; hint?: string | null; context?: string | null }): Promise<{ isCorrect: boolean; feedback: string | null; formGuidance: string | null }>;
 }
 
 export default MyLearnQ;
+
+export type CheckSubject = "dutch-language" | "arithmetic-math" | "digital-literacy" | "citizenship";
+/** De vakken waarvoor MyLearnQ een nakijk AI heeft. */
+export const CHECK_SUBJECTS: CheckSubject[];

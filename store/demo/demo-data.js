@@ -261,7 +261,28 @@
     set: (p, cb) => { Object.assign(obj, p); cb && cb(); },
     remove: (k, cb) => cb && cb()
   });
-  window.chrome = { runtime: { getURL: p => "../../extension/" + p }, storage: { sync: area(settings), local: area({}), onChanged: { addListener() {} } } };
+  if (params.get("ai")) Object.assign(settings, { aiEnabled: true, aiProvider: params.get("ai") });
+  // Nagebootste AI provider: vraagt eerst de challenges op en vat ze daarna samen
+  const fakeAi = async msg => {
+    if (msg.type !== "lq-ai") return;
+    window.lqAiCalls = (window.lqAiCalls || []).concat([{ url: msg.url, headers: msg.headers, body: JSON.parse(msg.body) }]);
+    await new Promise(r => setTimeout(r, 400));
+    const body = JSON.parse(msg.body);
+    const last = body.messages.at(-1);
+    const anthropic = msg.url.endsWith("/v1/messages");
+    const result = anthropic ? (Array.isArray(last.content) ? last.content[0].content : null) : (last.role === "tool" ? last.content : null);
+    if (!result) {
+      const call = { id: "call_1", name: "list_challenges", input: { status: "active" } };
+      const out = anthropic
+        ? { content: [{ type: "text", text: "Ik kijk even." }, { type: "tool_use", ...call }], stop_reason: "tool_use" }
+        : { choices: [{ message: { role: "assistant", content: null, tool_calls: [{ id: call.id, type: "function", function: { name: call.name, arguments: JSON.stringify(call.input) } }] } }] };
+      return { status: 200, text: JSON.stringify(out) };
+    }
+    const list = JSON.parse(result);
+    const text = "Je hebt **" + list.length + " actieve challenges**:\n" + list.map(c => "- " + c.title + " (" + c.phase + ", " + c.progress + "%)").join("\n") + "\n\nWaar wil je vandaag aan werken?";
+    return { status: 200, text: JSON.stringify(anthropic ? { content: [{ type: "text", text }], stop_reason: "end_turn" } : { choices: [{ message: { role: "assistant", content: text } }] }) };
+  };
+  window.chrome = { runtime: { getURL: p => "../../extension/" + p, sendMessage: fakeAi }, storage: { sync: area(settings), local: area({ lqAiKeys: { anthropic: "sk-demo-1234", openai: "sk-demo-5678" } }), onChanged: { addListener() {} } } };
 
   // Nagebootste chat met een paar berichten
   const now = Date.now();

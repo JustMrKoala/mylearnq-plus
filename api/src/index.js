@@ -302,7 +302,31 @@ export class MyLearnQ {
     const d = await this.route(`/sessions/${await this._uid(userId)}`);
     return { sessions: d.sessions || [], reflectionQuestions: d.reflectionQuestions || [], raw: d };
   }
+
+  /**
+   * Laat de nakijk AI van MyLearnQ een antwoord beoordelen. Er wordt niets opgeslagen.
+   * Werkt op elk onderwerp, maar geeft alleen hints en nooit het goede antwoord.
+   * @param {object} a
+   * @param {"dutch-language"|"arithmetic-math"|"digital-literacy"|"citizenship"} [a.subject]
+   * @returns {Promise<{ isCorrect: boolean, feedback: string|null, formGuidance: string|null }>}
+   */
+  async checkAnswer({ subject = "dutch-language", question, correctAnswer, studentAnswer, hint = null, context = null }) {
+    if (!CHECK_SUBJECTS.includes(subject)) throw new MyLearnQError("Onbekend vak: " + subject, 400);
+    const headers = { accept: "application/json", "content-type": "application/json", ...this.headers };
+    if (this.cookie) headers.cookie = this.cookie;
+    const res = await this._fetch(`${this.baseUrl}/api/${subject}/check-answer`, {
+      method: "POST", headers, credentials: "include", redirect: "manual",
+      body: JSON.stringify({ question, correctAnswer, studentAnswer, hint, context, textFragment: null })
+    });
+    if (res.type === "opaqueredirect" || [301, 302, 303, 307, 401, 403].includes(res.status)) throw new MyLearnQAuthError(res.headers?.get?.("location"));
+    if (!res.ok) throw new MyLearnQError(`HTTP ${res.status} bij nakijken`, res.status);
+    const j = await res.json();
+    return { isCorrect: !!j.isCorrect, feedback: j.feedback || null, formGuidance: j.formGuidance || null };
+  }
 }
+
+/** De vakken waarvoor MyLearnQ een nakijk AI heeft. */
+export const CHECK_SUBJECTS = ["dutch-language", "arithmetic-math", "digital-literacy", "citizenship"];
 
 // De pagina en de API gebruiken andere veldnamen voor dezelfde rij
 function normalRow(r) {

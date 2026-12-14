@@ -22,6 +22,7 @@ Een onofficiële browserextensie die [MyLearnQ](https://app.mylearnq.com) een ni
 - **Helemaal aanpasbaar:** kies een van de kant-en-klare looks of stel alles zelf in onder Instellingen: kleuren en verlopen, achtergronden (ook je eigen foto), kaartstijl, lettertype, iconen, zijbalk links of rechts, breedte en dashboardblokken. Je look kun je delen met een code, en wie verder wil kan eigen CSS schrijven.
 - **Inspiratiesessies** op een eigen pagina, op het overzicht en in je check-inweek. Aanmelden, afmelden en je reflectie invullen doe je met knoppen op de sessiekaart. Gebruikt je school ze niet, dan verberg je ze met één schakelaar.
 - **Klassieke weergave:** liever de originele site? Die krijg je met een tandwiel en een chatknop rechtsboven in de kop, en bijna dezelfde opties: looks, verlopen, achtergronden, kaartstijlen, breedte en eigen CSS. De gegenereerde plaatjes van de site worden daar vervangen door rustige svg iconen.
+- **AI-assistent (experimenteel):** stel vragen over je challenges, planning, skills, rubrics en reflecties. Je kiest zelf de AI (Claude, ChatGPT, Gemini, Mistral, Groq, DeepSeek, Grok, OpenRouter, Ollama en meer) en gebruikt je eigen sleutel. Aanzetten doe je onder Instellingen, AI. Voor AI apps op je computer is er een [MCP server](api/README.md#mcp-server-voor-ai-apps).
 - **Versleutelde chat** in groepen: maak een groep en geef de code van 6 letters aan je klasgenoten. Dat kan ook gewoon hardop (zie hieronder).
 
 ## Installeren

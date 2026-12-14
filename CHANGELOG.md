@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 (14 december 2026)
+
+- Experimenteel: een AI-assistent in de nieuwe UI. Hij beantwoordt vragen over je challenges, check-ins, skills, rubrics, reflecties, ideeën en sessies en haalt daarvoor zelf de gegevens op. Hij kan alleen lezen.
+- Je kiest zelf de AI: Anthropic (Claude), OpenAI, Google Gemini, Mistral, Groq, DeepSeek, xAI, OpenRouter, Together, Ollama, LM Studio of een eigen OpenAI-compatibel adres. Je zet hem aan onder Instellingen, AI. Je sleutel blijft op je eigen computer.
+- De assistent kan je overhoren met de nakijk AI van MyLearnQ zelf.
+- mylearnq-api 0.3.0: een MCP server (`bin/mcp.js`) met dezelfde gereedschappen, voor Claude Desktop, Claude Code, Cursor en andere AI apps. Ook nieuw: `checkAnswer()` en `mylearnq-api/tools`.
+
 ## 1.8.0 (14 december 2026)
 
 - Nieuw in de nieuwe UI, net als op de vernieuwde site: Kerndoelen, Rubrics, Skills en Reflectie, onder het kopje Leren in de zijbalk.
